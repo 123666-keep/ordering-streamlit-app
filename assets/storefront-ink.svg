@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 325" fill="none" role="img" aria-label="校园小店咖啡棕墨线速写">
+  <defs>
+    <pattern id="awning" width="9" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(13)">
+      <path d="M1 0v5M4 0v5m3-5v5" stroke="#835c40" stroke-width=".48" opacity=".36"/>
+    </pattern>
+    <pattern id="wood" width="15" height="28" patternUnits="userSpaceOnUse">
+      <path d="M1 0c.7 8 .7 17 0 28M7 1c1 7-1 12 .2 19m4-16v13m2 3v8"
+            stroke="#856448" stroke-width=".62" opacity=".43"/>
+    </pattern>
+    <pattern id="shade" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+      <path d="M0 0v6" stroke="#86674d" stroke-width=".62" opacity=".34"/>
+    </pattern>
+    <pattern id="cane" width="8" height="7" patternUnits="userSpaceOnUse">
+      <path d="m0 2 8 3M2 0l1.8 7M6 0l.8 7" stroke="#8c6446" stroke-width=".58" opacity=".48"/>
+    </pattern>
+    <filter id="ink" x="-2%" y="-3%" width="104%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency=".092" numOctaves="2" seed="8" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale=".8" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <g id="bottle">
+      <path d="M3 0h5v5l2.5 4v13c0 1.1-.6 2-1.7 2H2c-1.1 0-1.7-.9-1.7-2V9L3 5Z"/>
+      <path d="M2.6 1h5.8m-7 11.6h8.2v5.8H1.4m3.5-4h1.3" stroke-width=".7"/>
+    </g>
+    <g id="carton">
+      <path d="M2 3 4 0h8l2.4 5v17L12 24H2Z"/>
+      <path d="M2 4h10l2.4 1M12 0v24M4.2 9.5h5.7m-5.7 2.7h4.1m-4.1 4.1h5.7" stroke-width=".65"/>
+    </g>
+    <g id="loaf">
+      <path d="M.5 8C.5 3 5 .7 10.8.9 17.1 1 21.4 4.7 20.8 9c-.7 2.7-6.3 3.3-11 3.2C4.5 12.1.6 11 .5 8Z"/>
+      <path d="M4.1 5.6c1-.9 1.9-1.7 3.9-2.6M8 7c1-1.5 2.1-2.4 3.9-2.9m.4 4c1.1-1.6 2.1-2.2 3.8-2.9" stroke-width=".75"/>
+    </g>
+    <g id="leaf">
+      <path d="M0 0C1.6-7.7 6.1-9.5 9.2-8.2c.4 4.3-4.1 7.9-9.2 8.2Z"/>
+      <path d="M.7-.9c2.1-2.3 4.6-4.1 7.2-5.7" stroke-width=".65"/>
+    </g>
+  </defs>
+  <g filter="url(#ink)" stroke="#644632" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M105 79v29m.8 63 .7 100 171 3.6m91 1.8 25.4.6 36-15V79"/>
+    <path d="M395 77v43m0 52v105m3.5-196 16 2 12 5v10l-28-6Z" stroke-width=".96"/>
+    <path d="m399 175 4-3v61l23-10.4v13l-27 13.4Zm-290 61 6-.6v24l-6 2Z" fill="url(#shade)" stroke="none"/>
+    <path d="M102 71q24-18 38-27 115 1.3 258 1l38 25-1 9-37-3q-146 3.5-294 4Z"/>
+    <path d="M121 64c77 1.2 131-1.8 182-1 44 .6 64 1.1 85 0m-279 5c103-1.5 231-2 292-2"
+          stroke="#987654" stroke-width=".77"/>
+    <path d="m106 72 293-4 31 4M140 48l257 .7 29 18M112 77l165-.8 117-2.2" stroke="#a48664" stroke-width=".75"/>
+    <path d="M133 80v27m235-28v30m-233-25 232-1m-227 19 223-.5" stroke="#a68a6b" stroke-width=".9"/>
+    <path d="M177 83.6h153v21.4H177Z"/>
+    <path d="M183 87h140v14H183Z" stroke="#b69874" stroke-width=".6" stroke-dasharray="2.9 2.5"/>
+    <path d="M230 94.2q18 .8 22.5-.2 12.1-.2 23.5 .2m-27.8 2.1c1.8-4.6 4.2-6.5 9.5-6.9.6 3-1.3 5.7-6.8 7.7m3.3-.3c4.4-3.8 8.2-4.4 12.1-2.3-2.6 2.8-6.8 4-11.3 3.3" stroke-width="1"/>
+    <path d="M110 108q153-2 280-.2l22 46.2-324 1.7Z"/>
+    <path d="M110 108q153-2 280-.2l22 46.2-324 1.7Z" fill="url(#awning)" stroke="none"/>
+    <path d="m128 108.4-17 46.6m46-47-14 47m41-47-9 46.7m38-47-6 46.8m35-46.9-3 47m32-47 2 47m26-47 6.8 46.4m21-46.9 10.3 47m19-47 12.4 46.1" stroke="#98785a" stroke-width=".85"/>
+    <path d="M88 156q80-2 166-.9 80-1.5 158-1.5l-.3 8.5c-7.4 6.5-24 7.2-31.7-.2-6.2 7.7-25.1 7.4-31.8.9-8.4 7.1-23.4 7.4-31.9.7-9.8 7.3-22.7 7.1-32.3 0-6.7 7.7-25.5 7.5-32.3.3-9.1 7.2-24.2 7.5-32.7.5-7.3 7.2-24.7 7.3-32 0-7.5 7.1-24.5 7.3-32.4.3-9.5 7.3-23 7.4-33.1.4-6.7 7-25.9 7.1-33.5-.3Z"/>
+    <path d="M94 160q146-2.7 311-3.1m-301 5.3 1 3m32-3.5 1 3m32-3.5 1 3m64-3.8.4 3m32-3 .7 3.5m64-4.3.2 3.1m31.5-3.5.5 3.1"
+          stroke="#997454" stroke-width=".76"/>
+    <path d="m123 177 137-1v70l-137 1.5Z"/>
+    <path d="m129 183 124-1.5v58l-124 1Z"/>
+    <path d="M134 185v54m113-55v54m-118-28 123-1.1m-123 16.1 122-1m-62-42.7v59.4" stroke-width=".95"/>
+    <path d="m140 186-11 22m27-23-13 26m82-27-11 16m18-15-16 27m-52-25-18 36"
+          stroke="#9e8063" stroke-width=".72" opacity=".58"/>
+    <use href="#bottle" transform="translate(139 190) scale(.72)"/>
+    <use href="#bottle" transform="translate(151 188) scale(.8)"/>
+    <use href="#carton" transform="translate(163 191) scale(.68)"/>
+    <use href="#carton" transform="translate(176 190) scale(.71)"/>
+    <use href="#loaf" transform="translate(198 199) scale(.78)"/>
+    <use href="#loaf" transform="translate(216 196) scale(.92)"/>
+    <path d="M139 228h12l2 8h-14zm15.5-.5H167l2.2 8.1h-14.1Zm18.1 0h10.1v8.4h-10.6Z" stroke-width=".85"/>
+    <use href="#loaf" transform="translate(198 227) scale(.78)"/>
+    <path d="M222 228h17l-1.8 10h-13.9Zm3 3 11-.2" stroke-width=".95"/>
+    <path d="M118 245.5 265 244l.3 6.2-147 .9Z"/>
+    <path d="M126 251 258 249.5v17.8l-132-.8Z" fill="url(#wood)"/>
+    <path d="M130 254v10m8-10v9m9-10v11m11-11v9m60-10v11m12-11v12m12-13v11" stroke="#ab8d68" stroke-width=".7"/>
+    <path d="m290 174 70-1.4v98.8l-71.6-1.6Z"/>
+    <path d="m294 177.5 62-1.2v90.7l-62-1Z" stroke="#987658" stroke-width=".9"/>
+    <path d="m297 239.6 56-1v25.5h-56Z" fill="url(#wood)" stroke="none"/>
+    <path d="M301 181.4 349 180v53h-48Z"/>
+    <path d="M303.5 184.4h42.9v45.8h-42.9Zm21-1.1v47m-21.6-22.7 43.9-.7m-31.8-17.2 0 9m-3.4 0h6.8v6.4h-6.8Z" stroke-width=".86"/>
+    <path d="M341.5 235.4h6m-50.6 4.2 54-.4m-50.7 3.2v18h49v-18Z" stroke="#967554" stroke-width=".78"/>
+    <path d="m282 270.2 85.5.9 5 7h-95.8zm9 4.8 60 .9" stroke-width="1"/>
+    <path d="M396 93 427 107m-30-8 28 14m-25 128 26-11m-25 17 26-11m-23 18 23-10m-21 17 19-8"
+          stroke="#ab8763" opacity=".55" stroke-width=".75"/>
+    <path d="m407 169 11-4 .1 59.4-11 4.9Z" stroke-width="1"/>
+    <path d="m409.7 172.1 5.7-2.7v52.1l-5.7 2.3Zm.4 9.1 4.7-2.6m-4.6 41.7 4.4-2.9" stroke-width=".65"/>
+    <path d="M374 177v8m-4.6 2.7 4.6-2.7 4.5 2.8-1.2 8h-6.5Z" stroke-width="1.0"/>
+    <path d="M372.3 188.5v5m3.2-5v5" stroke="#9a7857" stroke-width=".8"/>
+    <path d="m80 238 31 .3-5.5 35.8-37.2-.8Z"/>
+    <path d="m83 242 24-.1-4.5 23.4-28.4.4Z" stroke-width=".9"/>
+    <path d="m87 247 15-.1m-17 4 16-.4m-18 4.1 16-.4m-17 4.1 15-.4" stroke="#9a7857" stroke-width=".74"/>
+    <path d="m112 239 7 33m-47-.8-2 8 33 .4 3-7m14 3.2 27 .2" stroke-width="1"/>
+    <path d="M46 245h19l-2.7 22.9H50.1Z"/>
+    <path d="M46.3 247c6.7.5 14.2.5 19 0m-14.7 5.2.9 10.8m2.8-10.8.5 10.8m3.5-10.8v9.5m4.2-9.9-.7 10"
+          stroke="#ab805c" stroke-width=".78"/>
+    <path d="M55.7 245c-1.1-20 1.5-29.2 10.5-44.4m-10.5 23.7c-3-8-8.2-13.9-13.3-16.7m16.7 2.9c-.5-6.6.3-13 3.4-17.1" stroke-width="1"/>
+    <use href="#leaf" transform="translate(59 215.1) rotate(13) scale(1.2)"/>
+    <use href="#leaf" transform="translate(56 223) rotate(181) scale(1.02)"/>
+    <use href="#leaf" transform="translate(56 233.7) rotate(15) scale(1.2)"/>
+    <use href="#leaf" transform="translate(60.7 206) rotate(-34) scale(.88)"/>
+    <path d="M424 247h55l-7 22c-2.2 8.6-39 8.5-41.2-.2Z"/>
+    <path d="M425 249h53l-5.8 19.1c-6.7 8.1-34.4 7.4-40.7-.4Z" fill="url(#cane)" stroke="none"/>
+    <path d="M424 247c4.8 4.3 47.1 4.3 55 0m-47.1-.2c-.1-6.8 3.5-12.5 10.3-14.5 5.2-1.5 9.2 1.1 10.2 5.1m-2.4 8.8c.8-7.5 6.1-10 10.9-9.5 5.5.4 8.9 4.6 8.4 9.5" stroke-width="1.15"/>
+    <path d="M456 236.7c-2.1-3.2-.9-9.5 2.5-15m2.5 15.3 5.1-11m-26.1 8.3-3.8-6.7" stroke-width="1"/>
+    <use href="#leaf" transform="translate(458 229) rotate(-10) scale(1)"/>
+    <use href="#leaf" transform="translate(455.9 231.2) rotate(211) scale(.84)"/>
+    <path d="M33 282q31 1 68-.7m32 8.4 55 1m12-1.8 29 .5m36-1.6 24 .8m75-.8 42-.5m12-4.1 78-.3"
+          stroke="#ac8a63" stroke-width=".9"/>
+    <path d="m106 175 9-1m-9 6 5-.4m254 30 17-.5m1 4 10-.3m-20 22 6-.3m-8 24 10-.2m3-3.8h11m-279-40 4-.3"
+          stroke="#a78866" stroke-width=".73"/>
+    <path d="m78 285 8-1m12 4 6-1m49-7 9-.9m18 7 13-.5m53 0 7-.9m84 .8 7-.4m43-3 17-.9m59 3-11 .5m13-5 19-1"
+          stroke="#be9e75" stroke-width=".65"/>
+    <path d="M58 104q18-1 28-13m-33 17c3 .3 8-.3 11-2m420-8q9 3 18-2m-17-6 8-.3M44 182l12-1.5m431-5 10 1.2"
+          stroke="#ae8964" stroke-width="1" opacity=".7"/>
+  </g>
+</svg>

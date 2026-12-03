@@ -1,2 +1,5 @@
-streamlit>=1.49
+streamlit==1.63.0
 pandas>=2.0
+numpy>=1.24
+python-barcode>=0.16
+pillow>=10.0
