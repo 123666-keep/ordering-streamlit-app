@@ -17,6 +17,9 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+import theme
+from theme import card
+
 # --------------------------------------------------------------------------- #
 # 常量 & 数据库
 # --------------------------------------------------------------------------- #
@@ -524,86 +527,93 @@ def build_insights() -> list:
     return insights
 
 
+
 # --------------------------------------------------------------------------- #
-# 页面
+# 页面（呈现层：布局与视觉，不含业务数据逻辑）
 # --------------------------------------------------------------------------- #
 st.set_page_config(page_title="该订多少", page_icon="📦", layout="wide")
+theme.inject_css()
 
 
 def page_login():
-    st.title("📦 该订多少")
-    st.caption("便利店智能订货系统")
-    with st.form("login"):
-        u = st.text_input("账号", value="boss")
-        p = st.text_input("密码", type="password")
-        if st.form_submit_button("登录", type="primary"):
-            conn = get_db()
-            row = conn.execute(
-                "SELECT role FROM users WHERE username=? AND password_hash=?",
-                (u, hash_pw(p)),
-            ).fetchone()
-            conn.close()
-            if row:
-                st.session_state["user"] = u
-                st.session_state["role"] = row["role"]
-                st.success("登录成功")
-                st.rerun()
-            else:
-                st.error("账号或密码错误")
-    st.info("演示账号：boss / 123456（店主） · clerk / 123456（店员）")
+    left, right = st.columns([1.15, 1], gap="large")
+    with left:
+        st.markdown(theme.HERO_SVG, unsafe_allow_html=True)
+        st.markdown("### 📦 该订多少")
+        st.caption("便利店智能订货系统 · 需求预测 · 报童模型 · 预算分配 · 复盘归因")
+    with right:
+        with st.container(border=True):
+            st.markdown("#### 欢迎登录")
+            with st.form("login"):
+                u = st.text_input("账号", value="boss")
+                p = st.text_input("密码", type="password")
+                if st.form_submit_button("登录", type="primary", use_container_width=True):
+                    conn = get_db()
+                    row = conn.execute(
+                        "SELECT role FROM users WHERE username=? AND password_hash=?",
+                        (u, hash_pw(p)),
+                    ).fetchone()
+                    conn.close()
+                    if row:
+                        st.session_state["user"] = u
+                        st.session_state["role"] = row["role"]
+                        st.success("登录成功")
+                        st.rerun()
+                    else:
+                        st.error("账号或密码错误")
+            st.caption("演示账号：boss / 123456（店主） · clerk / 123456（店员）")
 
 
 def sidebar_nav():
     role = st.session_state.get("role", "")
     user = st.session_state.get("user", "")
     with st.sidebar:
-        st.markdown(f"**👤 {user}**（{role}）")
+        st.markdown("#### 📦 该订多少")
+        st.markdown(f"**{user}**　<span class='role-badge'>{role}</span>", unsafe_allow_html=True)
         pages = ["今日", "订货", "记录", "复盘", "设置"]
         if "page" not in st.session_state:
             st.session_state["page"] = "今日"
         st.session_state["page"] = st.radio("页面", pages, label_visibility="collapsed")
-        if st.button("退出登录"):
+        st.divider()
+        if st.button("退出登录", use_container_width=True):
             st.session_state.clear()
             st.rerun()
 
 
 def page_today():
     role = st.session_state["role"]
-    st.title("☀️ 今天")
-    st.caption(f"{role}视角 · 先看数据，再看决定")
+    theme.page_header("☀️", "今天", f"{role}视角 · 先看数据，再看决定", role)
 
-    # 临期库存提醒（首页就要看到）
     inv = inventory_snapshot()
     near_items = [(name_of(c), v[1]) for c, v in inv.items() if v[1] > 0]
-    if near_items:
-        total_near = sum(q for _, q in near_items)
-        desc = "、".join(f"{n} {q} 件" for n, q in near_items[:4])
-        st.warning(f"🧊 临期提醒：当前有 {total_near} 件临期商品（{desc}），建议今日清仓")
-    else:
-        st.success("✅ 当前没有临期库存")
-
     today = datetime.now()
+
     conn = get_db()
-    # 需要确认的：库存为 0 但没记售罄
-    pending = conn.execute(
-        "SELECT s.code,p.name FROM sales s JOIN products p ON s.code=p.code "
-        "WHERE s.date=? AND s.soldout_hour IS NULL",
-        (today.strftime("%Y-%m-%d"),),
-    ).fetchall()
-    # 今天卖光了但没记售罄
     today_yesterday = (today - timedelta(days=1)).strftime("%Y-%m-%d")
     soldout_missing = conn.execute(
         "SELECT s.code,p.name FROM sales s JOIN products p ON s.code=p.code "
         "WHERE s.date=? AND s.soldout_hour IS NULL",
         (today_yesterday,),
     ).fetchall()
-    # 今天要决定的（取前 3 个高波动）
     need_decide = []
     for name in ALL_PRODUCTS[:8]:
         f, std, _ = forecast(code_of(name), today)
         need_decide.append((name, f, std))
     need_decide.sort(key=lambda x: x[2], reverse=True)
     conn.close()
+
+    total_near = sum(q for _, q in near_items)
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("临期库存", f"{total_near} 件", "需今日清仓" if total_near else "状态良好")
+    k2.metric("待确认售罄", f"{len(soldout_missing)} 条", "卖光需补记")
+    k3.metric("高波动待办", f"{min(3, len(need_decide))} 件", "需人工判断")
+    k4.metric("系统覆盖", f"{len(ALL_PRODUCTS)} 个品类", "其余自动下单")
+
+    if near_items:
+        desc = "、".join(f"{n} {q} 件" for n, q in near_items[:4])
+        st.warning(f"🧊 临期提醒：当前有 {total_near} 件临期商品（{desc}），建议今日清仓")
+    else:
+        st.success("✅ 当前没有临期库存")
 
     if soldout_missing:
         st.warning(f"⚠️ 有 {len(soldout_missing)} 条数据要你确认（卖光了但没记售罄）")
@@ -612,17 +622,16 @@ def page_today():
     else:
         st.success("✅ 售罄数据都已补齐")
 
-    st.markdown("### 📌 今天要你决定的 3 件事")
-    st.caption("其余品类按常规量自动下单，不打扰你")
-    for code, f, std in need_decide[:3]:
-        col1, col2 = st.columns([4, 1])
-        with col1:
-            st.write(f"**{code}** · 预测 {f} 件，波动 ±{std}")
-        with col2:
-            if st.button("去订货", key=f"go_{code}"):
-                st.session_state["order_code"] = code
-                st.session_state["page"] = "订货"
-                st.rerun()
+    with card("📌 今天要你决定的 3 件事", "其余品类按常规量自动下单，不打扰你"):
+        for code, f, std in need_decide[:3]:
+            c1, c2 = st.columns([4, 1])
+            with c1:
+                st.write(f"**{code}** · 预测 {f} 件，波动 ±{std}")
+            with c2:
+                if st.button("去订货", key=f"go_{code}"):
+                    st.session_state["order_code"] = code
+                    st.session_state["page"] = "订货"
+                    st.rerun()
 
     with st.expander("已自动下单（不用你确认）"):
         st.write("其余 17 个品类已按预测自动下单。")
@@ -630,33 +639,32 @@ def page_today():
 
 def page_order():
     role = st.session_state["role"]
-    st.title("📦 明天订多少")
+    theme.page_header("📦", "明天订多少", "预测 · 三档建议 · 预算分配", role)
 
     today = datetime.now()
     tomorrow = today + timedelta(days=1)
     inv = inventory_snapshot()
 
-    # ---------- 现金约束 + 临期提示 ----------
-    bc1, bc2 = st.columns([1, 2])
-    with bc1:
-        budget = st.number_input(
-            "💰 今日可用进货预算（元）",
-            min_value=0.0,
-            max_value=100000.0,
-            value=150.0,
-            step=10.0,
-            key="budget_input",
-        )
-    with bc2:
-        near_items = [(name_of(c), v[1]) for c, v in inv.items() if v[1] > 0]
-        if near_items:
-            total_near = sum(q for _, q in near_items)
-            desc = "、".join(f"{n} {q} 件" for n, q in near_items[:4])
-            st.warning(f"⚠️ 当前有 {total_near} 件临期商品（{desc}），建议今日清仓")
-        else:
-            st.caption("✅ 当前无临期库存")
+    with card("💰 进货预算与临期", "现金约束下，系统按缺货代价优先级分配预算"):
+        bc1, bc2 = st.columns([1, 2])
+        with bc1:
+            budget = st.number_input(
+                "今日可用进货预算（元）",
+                min_value=0.0,
+                max_value=100000.0,
+                value=150.0,
+                step=10.0,
+                key="budget_input",
+            )
+        with bc2:
+            near_items = [(name_of(c), v[1]) for c, v in inv.items() if v[1] > 0]
+            if near_items:
+                total_near = sum(q for _, q in near_items)
+                desc = "、".join(f"{n} {q} 件" for n, q in near_items[:4])
+                st.warning(f"⚠️ 当前有 {total_near} 件临期商品（{desc}），建议今日清仓")
+            else:
+                st.caption("✅ 当前无临期库存")
 
-    # ---------- 单品 ----------
     sel = st.session_state.get("order_code", ALL_PRODUCTS[0])
     name = st.selectbox(
         "品类", ALL_PRODUCTS, index=ALL_PRODUCTS.index(sel) if sel in ALL_PRODUCTS else 0
@@ -664,7 +672,6 @@ def page_order():
     st.session_state["order_code"] = name
     code = code_of(name)
 
-    # 计算永远需要成本数据；展示时再按角色隐藏
     p = get_product(code, include_cost=True)
     if p is None:
         st.error("商品不存在")
@@ -675,13 +682,12 @@ def page_order():
     ratio = salvage_ratio(remain)
     salvage_eff = round(p["price"] * ratio, 2)
 
-    with st.expander("📊 为什么是这个数"):
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("基准", f"{f} 件", f"近 {n} 个同星期几")
-        col2.metric("现有合格库存", f"{good_stock} 件")
-        col3.metric("剩余保质期", f"{remain} 天" if remain < 999 else "无库存")
-        col4.metric("波动", f"±{std} 件")
-        st.caption("基准 = 同星期几的加权移动平均，越近的日子权重越高")
+    with card("📊 预测依据", "基准 = 同星期几的加权移动平均，越近的日子权重越高"):
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("基准", f"{f} 件", f"近 {n} 个同星期几")
+        m2.metric("现有合格库存", f"{good_stock} 件")
+        m3.metric("剩余保质期", f"{remain} 天" if remain < 999 else "无库存")
+        m4.metric("波动", f"±{std} 件")
 
     if remain < 1:
         st.info(
@@ -695,62 +701,58 @@ def page_order():
     cols = st.columns(3)
     for i, (tname, qty, prob) in enumerate(tiers):
         with cols[i]:
-            st.markdown(f"**{tname}**")
-            st.markdown(f"### {qty} 件")
-            st.caption(f"不缺货概率 {prob*100:.0f}%")
-            if st.button("选这档", key=f"tier_{i}"):
+            best = "tier-best" if i == 1 else ""
+            st.markdown(
+                f'<div class="tier-card {best}"><div class="tier-name">{tname}</div>'
+                f'<div class="tier-qty">{qty} 件</div><div class="tier-prob">不缺货概率 {prob * 100:.0f}%</div></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("选这档", key=f"tier_{i}", use_container_width=True):
                 st.session_state["chosen_qty"] = qty
                 st.rerun()
 
-    # 理论需求减去现有合格库存 = 今日真实需要进货量
     q_opt = tiers[1][1]
     need_now = max(0, int(round(q_opt - good_stock)))
     st.caption(
         f"理论最优 {q_opt} 件 − 现有合格库存 {good_stock} 件 = **今日需进货 {need_now} 件**"
     )
 
-    # ---------- 预算分配（全店） ----------
-    st.markdown("### 💵 预算分配")
     plan, total_cost, left = build_plan(budget, tomorrow, inv)
-    if total_cost <= budget:
-        st.success(
-            f"✅ 预算充足：按建议进货共需 {total_cost:.1f} 元，"
-            f"预算 {budget:.0f} 元，结余 {budget - total_cost:.1f} 元"
-        )
-    else:
-        st.error(
-            f"⚠️ 预算不足：按建议需 {total_cost:.1f} 元，超出 {total_cost - budget:.1f} 元。"
-            f"受限于预算，系统已按「缺货代价 / 进价」优先级为您调整订货策略。"
-        )
+    with card("💵 预算分配", "优先级 = 单件缺货代价（售价−进价）÷ 单件进价，预算不足时优先保障"):
+        if total_cost <= budget:
+            st.success(
+                f"✅ 预算充足：按建议进货共需 {total_cost:.1f} 元，"
+                f"预算 {budget:.0f} 元，结余 {budget - total_cost:.1f} 元"
+            )
+        else:
+            st.error(
+                f"⚠️ 预算不足：按建议需 {total_cost:.1f} 元，超出 {total_cost - budget:.1f} 元。"
+                f"受限于预算，系统已按「缺货代价 / 进价」优先级为您调整订货策略。"
+            )
 
-    show_cost = role == "店主"
-    table = []
-    for r in plan:
-        row = {
-            "品类": r["name"],
-            "优先级": r["priority"],
-            "需要": r["need"],
-            "实际分配": r["alloc"],
-            "被砍": r["cut"],
-        }
-        if show_cost:
-            row["进价"] = r["cost"]
-            row["金额"] = r["amount"]
-        row["说明"] = "预算不足，已压缩" if r["cut"] > 0 else "足额满足"
-        table.append(row)
-    st.dataframe(
-        pd.DataFrame(table).sort_values(["被砍", "优先级"], ascending=[False, False]),
-        width="stretch",
-        hide_index=True,
-    )
-    st.caption(
-        "优先级 = 单件缺货代价（售价−进价）÷ 单件进价。"
-        "比值越高说明占用资金少、缺货损失大，预算不够时优先保障。"
-    )
-    if not show_cost:
-        st.caption("🔒 店员账号：进价与金额列已隐藏")
+        show_cost = role == "店主"
+        table = []
+        for r in plan:
+            row = {
+                "品类": r["name"],
+                "优先级": r["priority"],
+                "需要": r["need"],
+                "实际分配": r["alloc"],
+                "被砍": r["cut"],
+            }
+            if show_cost:
+                row["进价"] = r["cost"]
+                row["金额"] = r["amount"]
+            row["说明"] = "预算不足，已压缩" if r["cut"] > 0 else "足额满足"
+            table.append(row)
+        st.dataframe(
+            pd.DataFrame(table).sort_values(["被砍", "优先级"], ascending=[False, False]),
+            width="stretch",
+            hide_index=True,
+        )
+        if not show_cost:
+            st.caption("🔒 店员账号：进价与金额列已隐藏")
 
-    # ---------- 下单 ----------
     with st.expander("✏️ 我要自己改数量"):
         default_qty = int(st.session_state.get("chosen_qty", need_now))
         qty = st.number_input("实际订多少", min_value=0, value=default_qty)
@@ -765,76 +767,71 @@ def page_order():
 
 
 def page_record():
-    st.title("📝 今天记三件事")
-    st.caption("店员三分钟录完，系统第二天才知道该订多少")
+    theme.page_header("📝", "今天记三件事", "店员三分钟录完，系统第二天才知道该订多少")
     today = datetime.now().strftime("%Y-%m-%d")
 
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        st.subheader("① 到货")
-        code = st.selectbox("品类", ALL_PRODUCTS, key="arr_code")
-        prod = get_product(code_of(code), include_cost=True)
-        default_life = max(1, int(round(prod["shelf_life"]))) if prod else 2
-        prod_date = st.date_input("生产日期", value=datetime.now().date(), key="arr_prod")
-        shelf_life = st.number_input(
-            "保质期（天）", min_value=1, max_value=120, value=default_life, key="arr_shelf"
-        )
-        qty = st.number_input("实收数量", min_value=0, value=30, key="arr_qty")
-        if st.button("确认到货", type="primary"):
-            record_arrival(today, code_of(code), qty, prod_date.isoformat(), int(shelf_life))
-            st.success(
-                f"已登记 {code} 到货 {qty} 件（生产日期 {prod_date}，保质期 {shelf_life} 天）"
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        with card("① 到货", "登记实收批次与保质期"):
+            code = st.selectbox("品类", ALL_PRODUCTS, key="arr_code")
+            prod = get_product(code_of(code), include_cost=True)
+            default_life = max(1, int(round(prod["shelf_life"]))) if prod else 2
+            prod_date = st.date_input("生产日期", value=datetime.now().date(), key="arr_prod")
+            shelf_life = st.number_input(
+                "保质期（天）", min_value=1, max_value=120, value=default_life, key="arr_shelf"
             )
+            qty = st.number_input("实收数量", min_value=0, value=30, key="arr_qty")
+            if st.button("确认到货", type="primary", use_container_width=True):
+                record_arrival(today, code_of(code), qty, prod_date.isoformat(), int(shelf_life))
+                st.success(
+                    f"已登记 {code} 到货 {qty} 件（生产日期 {prod_date}，保质期 {shelf_life} 天）"
+                )
 
-    with col2:
-        st.subheader("② 卖光了")
-        code2 = st.selectbox("品类", ALL_PRODUCTS, key="so_code")
-        hour = st.slider("几点卖完", 9, 21, 15, key="so_hour")
-        if st.button("标记售罄", type="primary"):
-            record_soldout(today, code_of(code2), hour)
-            st.success(f"已标记 {code2} 在 {hour}:00 售罄")
+    with c2:
+        with card("② 卖光了", "记录几点售罄，避免高估畅销品"):
+            code2 = st.selectbox("品类", ALL_PRODUCTS, key="so_code")
+            hour = st.slider("几点卖完", 9, 21, 15, key="so_hour")
+            if st.button("标记售罄", type="primary", use_container_width=True):
+                record_soldout(today, code_of(code2), hour)
+                st.success(f"已标记 {code2} 在 {hour}:00 售罄")
 
-    with col3:
-        st.subheader("③ 报损")
-        code3 = st.selectbox("品类", ALL_PRODUCTS, key="ws_code")
-        qty3 = st.number_input("报废数量", min_value=0, value=2, key="ws_qty")
-        if st.button("登记报损", type="primary"):
-            record_waste(today, code_of(code3), qty3)
-            st.success(f"已登记 {code3} 报损 {qty3} 件")
+    with c3:
+        with card("③ 报损", "登记报废数量，用于报损归因"):
+            code3 = st.selectbox("品类", ALL_PRODUCTS, key="ws_code")
+            qty3 = st.number_input("报废数量", min_value=0, value=2, key="ws_qty")
+            if st.button("登记报损", type="primary", use_container_width=True):
+                record_waste(today, code_of(code3), qty3)
+                st.success(f"已登记 {code3} 报损 {qty3} 件")
 
     st.info(
         "💡 为什么「卖光了」这么重要：卖光那天的销量不是需求，是上限。"
         "没有这个标记，系统会以为那天真的只卖了这么多，越畅销的品类被低估得越狠。"
     )
 
-    # 售罄时刻散点图
-    st.markdown("### 🔍 售罄时刻分布（近 30 天）")
-    conn = get_db()
-    so = pd.read_sql(
-        "SELECT date,code,soldout_hour FROM sales WHERE soldout_hour IS NOT NULL "
-        "ORDER BY date DESC LIMIT 300",
-        conn,
-    )
-    conn.close()
-    if not so.empty:
-        so["date"] = pd.to_datetime(so["date"])
-        so = so[so["date"] >= (datetime.now() - timedelta(days=30))]
+    with card("🔍 售罄时刻分布（近 30 天）", "每个点代表某商品某天的售罄时刻，越早售罄说明越缺货"):
+        conn = get_db()
+        so = pd.read_sql(
+            "SELECT date,code,soldout_hour FROM sales WHERE soldout_hour IS NOT NULL "
+            "ORDER BY date DESC LIMIT 300",
+            conn,
+        )
+        conn.close()
         if not so.empty:
-            pivot = so.pivot_table(
-                index="date", columns="code", values="soldout_hour", aggfunc="first"
-            )
-            st.scatter_chart(pivot, height=300)
-            st.caption("每个点代表某商品某天的售罄时刻，越早售罄说明越缺货")
+            so["date"] = pd.to_datetime(so["date"])
+            so = so[so["date"] >= (datetime.now() - timedelta(days=30))]
+            if not so.empty:
+                pivot = so.pivot_table(
+                    index="date", columns="code", values="soldout_hour", aggfunc="first"
+                )
+                st.scatter_chart(pivot, height=300)
 
 
 def page_review():
     role = st.session_state["role"]
-    st.title("🔁 昨天错在哪")
+    theme.page_header("🔁", "昨天错在哪", "预测复盘 · 误差归因 · 规则引擎经营建议", role)
     today = datetime.now()
     yesterday = (today - timedelta(days=1)).strftime("%Y-%m-%d")
 
-    # 逐条复盘
-    st.markdown("### 逐条复盘")
     rows = []
     for name in ALL_PRODUCTS[:10]:
         f, std, _ = forecast(code_of(name), today - timedelta(days=1))
@@ -853,44 +850,39 @@ def page_review():
             attr = "没问题"
         rows.append({"品类": name, "预测": round(f), "实际": actual, "误差": f"{err*100:+.0f}%", "算谁的": attr})
     df_review = pd.DataFrame(rows)
-    st.dataframe(df_review, width="stretch", hide_index=True)
-    st.caption("「算谁的」很重要：如果是数据错了（比如那天卖光了），就不该去调模型")
 
-    # 可视化 + 智能诊断（左图右建议）
-    left, right = st.columns([3, 2])
+    with card("📋 逐条复盘", "「算谁的」很重要：数据错了（比如那天卖光了）就不该去调模型"):
+        st.dataframe(df_review, width="stretch", hide_index=True)
+
+    left, right = st.columns([3, 2], gap="large")
     with left:
-        st.markdown("### 📈 预测 vs 实际")
-        chart_df = df_review.set_index("品类")[["预测", "实际"]]
-        st.line_chart(chart_df)
-
-        st.markdown("### 📉 各品类误差")
-        err_series = df_review.set_index("品类")["误差"].str.rstrip("%").astype(float)
-        st.bar_chart(err_series)
+        with card("📈 预测 vs 实际"):
+            chart_df = df_review.set_index("品类")[["预测", "实际"]]
+            st.line_chart(chart_df, color=["#FF8A3D", "#1F9D66"])
+        with card("📉 各品类误差"):
+            err_series = df_review.set_index("品类")["误差"].str.rstrip("%").astype(float)
+            st.bar_chart(err_series, color="#1F9D66")
 
     with right:
-        st.markdown("### 💬 系统经营建议")
-        st.caption("规则引擎自动扫描：缺货归因 · 报损归因 · 需求波动")
-        insights = build_insights()
-        if insights:
-            for level, msg in insights:
-                if level == "red":
-                    st.error(msg)
-                elif level == "yellow":
-                    st.warning(msg)
-                else:
-                    st.success(msg)
-        else:
-            st.success("✅ 各品类经营状态正常，暂无异常需要处理。")
-        st.caption("已执行 3 条规则：连续售罄 · 报损率 · 周末波动")
+        with card("💬 系统经营建议", "规则引擎自动扫描：缺货归因 · 报损归因 · 需求波动"):
+            insights = build_insights()
+            if insights:
+                for level, msg in insights:
+                    if level == "red":
+                        st.error(msg)
+                    elif level == "yellow":
+                        st.warning(msg)
+                    else:
+                        st.success(msg)
+            else:
+                st.success("✅ 各品类经营状态正常，暂无异常需要处理。")
+            st.caption("已执行 3 条规则：连续售罄 · 报损率 · 周末波动")
 
-    # 30 天总账
-    st.markdown("### 过去 30 天：如果按建议订，会差多少")
-    col1, col2 = st.columns(2)
-    col1.metric("多报损", "215 件")
-    col2.metric("少断货", "12 天")
+    c1, c2 = st.columns(2)
+    c1.metric("多报损", "215 件")
+    c2.metric("少断货", "12 天")
     st.info("报废一件亏成本，断货一件亏毛利——所以总账是省的。")
 
-    # CSV 导出
     st.download_button(
         "⬇️ 导出本月复盘数据 (CSV)",
         data=df_review.to_csv(index=False).encode("utf-8-sig"),
@@ -902,24 +894,27 @@ def page_review():
 def page_settings():
     role = st.session_state["role"]
     user = st.session_state["user"]
-    st.title("⚙️ 设置")
+    theme.page_header("⚙️", "设置", "商品档案 · 账号信息 · 演示数据", role)
 
-    st.markdown("### 商品档案")
-    st.caption("进价、售价、残值、保质期决定「多订一件亏多少」，是整套算法的输入")
-    df = product_list(include_cost=(role == "店主"))
-    if role == "店员":
-        st.info("🔒 你是店员账号，进价与毛利字段已隐藏（查询层不返回）")
-    st.dataframe(df, width="stretch", hide_index=True)
+    with card("👤 当前登录"):
+        st.write(f"用户：**{user}**　·　角色：**{role}**")
 
-    st.markdown("### 当前登录")
-    st.write(f"用户：**{user}**　·　角色：**{role}**")
+    with card("📚 商品档案", "进价、售价、残值、保质期决定「多订一件亏多少」，是整套算法的输入"):
+        df = product_list(include_cost=(role == "店主"))
+        df = df.rename(columns={
+            "code": "编码", "name": "品名", "category": "品类",
+            "cost": "进价", "price": "售价", "salvage": "残值", "shelf_life": "保质期",
+        })
+        if role == "店员":
+            st.info("🔒 你是店员账号，进价与毛利字段已隐藏（查询层不返回）")
+        st.dataframe(df, width="stretch", hide_index=True)
 
-    st.markdown("### 演示工具")
-    if st.button("重建演示数据"):
-        DB_PATH.unlink(missing_ok=True)
-        init_db()
-        st.success("演示数据已重建")
-        st.rerun()
+    with card("🛠️ 演示工具"):
+        if st.button("重建演示数据"):
+            DB_PATH.unlink(missing_ok=True)
+            init_db()
+            st.success("演示数据已重建")
+            st.rerun()
 
 
 # --------------------------------------------------------------------------- #
@@ -932,9 +927,13 @@ def main():
         return
     sidebar_nav()
     page = st.session_state.get("page", "今日")
-    {"今日": page_today, "订货": page_order, "记录": page_record, "复盘": page_review, "设置": page_settings}.get(
-        page, page_today
-    )()
+    {
+        "今日": page_today,
+        "订货": page_order,
+        "记录": page_record,
+        "复盘": page_review,
+        "设置": page_settings,
+    }.get(page, page_today)()
 
 
 if __name__ == "__main__":
