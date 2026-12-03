@@ -16,8 +16,7 @@ owner = user["role"] == "owner"
 base = biz_day()
 target = (date.fromisoformat(base) + timedelta(days=1)).isoformat()
 
-ui.scene("订货决策", "核对需求和实订量，确认后导出采购单或生产计划。",
-         detail=f"计划到货日 · {target}", icon="order")
+ui.scene("订货决策", detail=f"计划到货日 · {target}", icon="order")
 
 
 @st.cache_data(ttl=600, max_entries=3, scope="session", show_spinner="正在测算订货量")
@@ -58,16 +57,16 @@ by_id = {row["sku_id"]: row for row in plan}
 done = api.decisions(target)
 confirmed_count = sum(entry["qty"] > 0 for sku, entry in done.items() if sku in by_id)
 summary = [
-    ("在售商品", f"{len(plan)} 款", "本次工作单", ""),
-    ("建议订货", f"{sum(row['recommendation'] for row in plan):,} 件", "全店建议合计", ""),
+    ("在售商品", f"{len(plan)} 款", "", ""),
+    ("建议订货", f"{sum(row['recommendation'] for row in plan):,} 件", "", ""),
 ]
 if owner:
     summary.append(("建议进货成本", ui.money(sum(row["recommendation"] * row["cost"] for row in plan)),
-                    "按商品档案进价", "sage"))
+                    "", "sage"))
 else:
     summary.append(("已确认件数", f"{sum(entry['qty'] for sku, entry in done.items() if sku in by_id):,} 件",
-                    "店主确认的数量", "sage"))
-summary.append(("已确认", f"{confirmed_count} / {len(plan)} 款", "按实订数量统计", ""))
+                    "", "sage"))
+summary.append(("已确认", f"{confirmed_count} / {len(plan)} 款", "", ""))
 ui.kpis(summary)
 
 ready = readiness()
@@ -106,7 +105,7 @@ with st.container(key="mis_order_workspace"):
     work = st.container()
     sidebar = st.container()
 
-with work, ui.card("备货工作单", "调整实订量，筛选和翻页会保留本次修改。" if owner else "查阅建议与店主已确认的备货安排。"):
+with work, ui.card("备货工作单"):
     with st.container(key="mis_filter_pair"):
         category = st.selectbox("品类", ["全部", *sorted({row["category"] for row in plan})], key="order_category")
         search = st.text_input("查找商品", placeholder="品名、编号或短码", key="order_search").strip().casefold()
@@ -170,9 +169,7 @@ with sidebar:
                     st.session_state["order_draft"] = {}
                     st.rerun()
             if blocking:
-                st.caption("处理数据检查中的必填事项后即可确认。")
-        else:
-            st.caption("店主可以修改和确认订货。")
+                st.caption("请先处理数据异常。")
 
     with st.expander("单品预测依据"):
         selected = st.selectbox("选择商品", list(by_id), index=list(by_id).index(
@@ -192,13 +189,11 @@ with sidebar:
                     label = f"{tier['name']} · {tier['qty']} 件"
                     if owner:
                         st.button(label, key=f"tier_{tier['key']}", width="stretch",
-                                  on_click=choose_tier, args=(selected, tier["qty"]))
+                                  help="填入实订量", on_click=choose_tier, args=(selected, tier["qty"]))
                     else:
                         st.html(f'<div class="mis-tier-choice">{escape(label)}</div>')
-            if owner:
-                st.caption("点击档位可填入该商品的实订量。")
 
-with ui.card("订货单", f"{target} · 按已确认实订量生成"):
+with sidebar, ui.card("已确认订货单"):
     confirmed = [dict(row, qty=done[row["sku_id"]]["qty"]) for row in plan
                  if done.get(row["sku_id"], {}).get("qty", 0) > 0]
     purchase, production = st.tabs(["外购采购单", "自制生产计划"])

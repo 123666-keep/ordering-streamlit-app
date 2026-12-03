@@ -10,7 +10,7 @@ from core.hours import now
 
 ui.page("标签打印", "🏷️")
 ui.guard()
-ui.scene("打印商品标签", "分别设置正价和临期标签数量，生成可直接打印的 PDF。", icon="labels")
+ui.scene("打印商品标签", icon="labels")
 
 if not labels.FONT_OK:
     st.warning("找不到中文字体。请检查应用自带的标签字体文件。")
@@ -57,13 +57,17 @@ def field(sku_id, title, name, *, is_price=False):
 
 
 with st.container(key="mis_label_workspace"):
-    summary = st.container(key="mis_label_summary")
     sheet = st.container(key="mis_label_sheet")
+    summary = st.container(key="mis_label_summary")
 
-with sheet, ui.card("标签工作单", "按品类筛选本批要打印的商品。填写 0 枚的商品会跳过。"):
+with sheet, ui.card("标签工作单"):
     with st.container(key="mis_label_filters"):
         categories = sorted({row["category"] for row in rows})
         selected = st.multiselect("打印品类", categories, default=categories)
+        with st.popover("纸张与日期", width="stretch"):
+            paper_name = st.selectbox("纸张", list(labels.PAPERS),
+                                      index=list(labels.PAPERS).index(labels.DEFAULT_PAPER))
+            made = st.date_input("生产日期", value=now().date())
     if st.session_state.get("label_categories") != selected:
         st.session_state.update(label_categories=selected, label_page=1)
     with st.container(key="mis_label_actions"):
@@ -82,14 +86,9 @@ with sheet, ui.card("标签工作单", "按品类筛选本批要打印的商品�
     if not filtered:
         st.caption("请选择要打印的品类。")
 
-with summary, ui.card("打印设置"):
-    with st.container(key="mis_label_config"):
-        paper_name = st.selectbox("纸张", list(labels.PAPERS),
-                                  index=list(labels.PAPERS).index(labels.DEFAULT_PAPER))
-        made = st.date_input("生产日期", value=now().date())
+with summary, ui.card("打印汇总"):
     config = labels.paper(paper_name)
     per_page = labels.per_page(paper_name)
-    st.caption(f"单枚 {config['cell_w']} × {config['cell_h']} 毫米 · 每页 {per_page} 枚")
     selected_work = {row["sku_id"]: work[row["sku_id"]] for row in filtered}
     regular_count = sum(entry["regular_qty"] for entry in selected_work.values())
     deal_count = sum(entry["clearance_qty"] for entry in selected_work.values())
@@ -135,4 +134,4 @@ with summary, ui.card("打印设置"):
         with st.expander("首页预览"):
             if output[1]:
                 st.image(output[1], width=min(640, round(config["page"][0] * 3)))
-            st.caption("打印时选择实际大小（100%）。")
+            st.caption("按实际大小（100%）打印。")

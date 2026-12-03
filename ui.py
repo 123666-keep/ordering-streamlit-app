@@ -52,27 +52,29 @@ def page(title, icon="🧺"):
     st.session_state["mis_active_page"] = title
 
 
-def scene(title, description, *, detail="", icon=""):
-    eyebrow = f'<div class="mis-date">{escape(detail)}</div>' if detail else ""
-    illustration = f'<img class="mis-scene-icon" src="{art(f"navigation/{icon}.svg")}" alt="">' if icon else ""
-    st.html(f'<header class="mis-scene"><div>{eyebrow}<h1>{escape(title)}</h1>'
-            f'<p>{escape(description)}</p></div>{illustration}</header>')
+def scene(title, *, detail="", icon=""):
+    date_badge = f'<span class="mis-date">{escape(detail)}</span>' if detail else ""
+    illustration = (f'<span class="mis-scene-icon"><img src="{art(f"navigation/{icon}.svg")}" alt=""></span>'
+                    if icon else "")
+    st.html(f'<header class="mis-scene"><div class="mis-scene-title">{illustration}'
+            f'<h1>{escape(title)}</h1></div>{date_badge}</header>')
 
 
-def card(title, description="", *, key=None):
+def card(title, *, key=None, detail=""):
     container = st.container(border=True, key=key)
-    note = f'<p>{escape(description)}</p>' if description else ""
-    container.html(f'<header class="mis-card-head"><h2>{escape(title)}</h2>{note}</header>')
+    note = f'<p>{escape(detail)}</p>' if detail else ""
+    heading_id = f' id="{escape(key, quote=True)}"' if key else ""
+    container.html(f'<header class="mis-card-head"{heading_id}><h2>{escape(title)}</h2>{note}</header>')
     return container
 
 
 def kpis(items):
-    cells = "".join(
-        f'<div class="mis-kpi {escape(tone)}"><span>{escape(label)}</span>'
-        f'<strong>{escape(str(value))}</strong><small>{escape(detail)}</small></div>'
-        for label, value, detail, tone in items
-    )
-    st.html(f'<div class="mis-kpis">{cells}</div>')
+    cells = []
+    for label, value, detail, tone in items:
+        note = f'<small>{escape(detail)}</small>' if detail else ""
+        cells.append(f'<div class="mis-kpi {escape(tone)}"><span>{escape(label)}</span>'
+                     f'<strong>{escape(str(value))}</strong>{note}</div>')
+    st.html('<div class="mis-kpis">' + "".join(cells) + '</div>')
 
 
 def product(row, detail=""):
@@ -119,10 +121,6 @@ def table(rows, **kwargs):
         st.caption("暂无记录。")
 
 
-def foot(description):
-    st.html(f'<footer class="mis-foot">{escape(description)}</footer>')
-
-
 def data_version():
     return st.session_state.get("mis_data_version", 0)
 
@@ -141,7 +139,7 @@ def login():
         return user
     with st.container(key="mis_login"):
         st.html(f'<div class="mis-entry"><img src="{art("storefront-ink.svg")}" alt="">'
-                '<h1>校园小店工作台</h1><p>该订多少 · 订货、收银与库存管理</p></div>')
+                '<h1>校园小店工作台</h1><p>该订多少</p></div>')
         with card("账号登录", key="mis_login_form"):
             role = st.segmented_control("登录身份", ["店主", "店员"], default="店主",
                                         required=True, width="stretch")
@@ -158,7 +156,7 @@ def login():
                         st.session_state["user"] = user
                         st.rerun()
                     st.error("账号或密码不正确。")
-            st.caption("演示密码 123456 · 店主 boss / 店员 clerk")
+            st.caption("演示密码 123456")
     st.stop()
 
 
@@ -196,7 +194,7 @@ def guard():
 
 def need_owner(user, what="该页面"):
     if user["role"] != "owner":
-        st.info(f"{what}由店主管理。可从账号菜单切换到店主。")
+        st.info(f"{what}仅店主可用。")
         st.stop()
 
 

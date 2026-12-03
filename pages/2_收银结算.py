@@ -11,8 +11,7 @@ from core.metrics import biz_day
 ui.page("收银结算", "🧾")
 ui.guard()
 day = biz_day()
-ui.scene("收银结算", "扫码加入商品，结账后自动记入销售流水。",
-         detail=f"营业日 · {day}", icon="register")
+ui.scene("收银结算", detail=f"营业日 · {day}", icon="register")
 
 rows = api.sku_rows()
 if not rows:
@@ -58,14 +57,15 @@ if notice := st.session_state.pop("pos_notice", None):
     st.success(notice)
 
 with st.container(key="mis_pos_workspace"):
-    entry = st.container()
-    bill = st.container()
+    entry = st.container(key="mis_pos_entry")
+    bill = st.container(key="mis_pos_bill")
+    logs = st.container(key="mis_pos_logs")
 
-with entry, ui.card("加入商品", "扫码、输入短码或手动选择商品。"):
+with entry, ui.card("加入商品"):
     with st.form("scan", border=False):
         raw = st.text_area("条码或短码", height=88, key=f"scan_{scan_version}",
                            placeholder="\n".join(list(codes)[:2]),
-                           help="一次可输入多个条码，每行一个。")
+                           help="每行一个条码。")
         if st.form_submit_button("加入本单", type="primary", width="stretch"):
             scanned = [value.strip().upper() for value in raw.splitlines() if value.strip()]
             unknown = sorted(set(scanned) - codes.keys())
@@ -84,7 +84,7 @@ with entry, ui.card("加入商品", "扫码、输入短码或手动选择商品�
             if st.form_submit_button("加入", width="stretch") and add_items({sku_id: qty}):
                 st.rerun()
 
-with bill, ui.card("本单小票", "可调整件数或使用临期价。", key="mis_bill"):
+with bill, ui.card("本单小票", key="mis_bill"):
     lines, receipt_items = [], []
     for sku_id in list(cart):
         if sku_id not in products:
@@ -108,7 +108,7 @@ with bill, ui.card("本单小票", "可调整件数或使用临期价。", key="
             receipt_items.append({"name": row["name"], "spec": row["spec"] or "",
                                   "qty": qty, "unit": unit, "sub": qty * unit})
     if not cart:
-        st.caption("加入商品后，小票会显示在这里。")
+        st.caption("本单为空。")
     elif st.button("清空本单", width="content"):
         clear_cart()
         st.rerun()
@@ -141,11 +141,11 @@ with bill, ui.card("本单小票", "可调整件数或使用临期价。", key="
             ui.refresh_data()
             st.rerun()
 
-with ui.card("售罄与询价", "登记卖完的时间。顾客想买但没货时，用询价记录件数。"):
+with logs, ui.card("售罄与询价"):
     with st.container(key="mis_quick_log"):
         selector = st.container()
-        availability = st.container()
-        inquiry = st.container()
+        availability = st.container(key="mis_availability")
+        inquiry = st.container(key="mis_inquiry")
     sku_id = selector.selectbox("商品", list(products), format_func=product_option, key="pos_stock_product")
     stock = next(row for row in api.day_close(day)["rows"] if row["sku_id"] == sku_id)
     with availability:
@@ -168,7 +168,7 @@ with ui.card("售罄与询价", "登记卖完的时间。顾客想买但没货�
                     st.rerun()
 
 if receipt := st.session_state.get("pos_receipt"):
-    with st.expander("最近一单 · " + ui.money(receipt["total"])):
+    with bill, st.expander("最近一单 · " + ui.money(receipt["total"])):
         body = "\n".join(
             f"{item['name']} {item['spec']} · {item['qty']} × {item['unit']:.2f} = {item['sub']:.2f}"
             for item in receipt["items"]

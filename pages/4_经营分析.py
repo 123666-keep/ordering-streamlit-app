@@ -15,20 +15,21 @@ user = ui.guard()
 ui.need_owner(user, "经营分析")
 
 with st.container(key="mis_analytics_head"):
-    ui.scene("经营分析", "查看成交、报损和缺货，再核对预测表现。", icon="board")
+    ui.scene("经营分析", icon="board")
     with st.container(key="mis_period"):
         days = st.segmented_control("统计范围", [14, 28, 56], default=28, required=True,
-                                    format_func=lambda value: f"近 {value} 天", key="analytics_days")
+                                    format_func=lambda value: f"近 {value} 天", key="analytics_days",
+                                    label_visibility="collapsed", width="stretch")
 
 trend = board.daily_trend(days)
 if not trend:
-    st.info("录入销售流水后，就可以在这里查看统计。")
+    st.info("暂无销售数据。")
     st.stop()
 
 start, end = trend[0]["day"], trend[-1]["day"]
 trend_caption = f"{start} 至 {end}"
 if end == biz_day():
-    trend_caption += " · 当前营业日随流水更新"
+    trend_caption += " · 含当日"
 categories = board.category_loss(days)
 waste_qty = sum(row["waste_qty"] for row in categories)
 waste_cost = sum(row["waste_cost"] for row in categories)
@@ -44,14 +45,20 @@ inquiry_qty = sum(row["qty"] for row in inquiries)
 inquiry_value = sum(row["amount"] for row in inquiries)
 
 ui.kpis([
-    ("销售额", ui.money(revenue, 0), "按实际成交价", ""),
-    ("毛利额", ui.money(gross, 0), f"毛利率 {ui.pct(gross / revenue)}" if revenue else "无销售额", "sage"),
-    ("报损率", ui.pct(waste_rate) if waste_rate is not None else "—", f"已登记 {waste_qty:,} 件", "rust"),
-    ("询价件数", f"{inquiry_qty:,} 件", f"{stockouts:,} 个单品日有售罄记录", ""),
+    ("销售额", ui.money(revenue, 0), "", ""),
+    ("毛利额", ui.money(gross, 0), f"毛利率 {ui.pct(gross / revenue)}" if revenue else "", "sage"),
+    ("报损率", ui.pct(waste_rate) if waste_rate is not None else "—", "", "rust"),
+    ("询价件数", f"{inquiry_qty:,} 件", "", ""),
 ])
 
+
+@st.cache_data(ttl=600, scope="session", max_entries=4, show_spinner=False)
+def evaluation(days, revision):
+    return api.scoreboard(days)
+
+
 with st.container(key="mis_analytics_grid"):
-    with ui.card("销量与到货趋势", trend_caption, key="mis_sales_trend"):
+    with ui.card("销量与到货趋势", detail=trend_caption, key="mis_sales_trend"):
         series = [{"name": "售出", "color": "#694631", "values": [row["sold"] for row in trend]},
                   {"name": "已到货", "color": "#9B7955", "dashed": True, "values": [row["ordered"] for row in trend]}]
         st.markdown(viz.line_chart([row["day"][5:] for row in trend], series, unit="件"), unsafe_allow_html=True)
@@ -68,61 +75,52 @@ with st.container(key="mis_analytics_grid"):
                 st.download_button("导出销售明细", data.to_csv(index=False).encode("utf-8-sig"),
                                    f"销售明细_{start}_{end}.csv", "text/csv", on_click="ignore")
             else:
-                st.caption("这段时间没有销售记录。")
+                st.caption("暂无销售记录。")
 
-    with ui.card("报损分析", f"按进价计 · 合计 {ui.money(waste_cost)}", key="mis_waste"):
-        st.html(viz.loss_chart(categories))
-        with st.expander("品类报损明细"):
-            ui.table([{"品类": row["category"], "报损": ui.money(row["waste_cost"]),
-                       "报损率": ui.pct(row["waste_rate"]), "售罄次数": row["soldout_days"],
-                       "入库件数": row["in_qty"]} for row in categories])
+    with st.container(border=True, key="mis_analysis_risks"):
+        with ui.card("报损分析", detail=f"{waste_qty:,} 件 · {ui.money(waste_cost)}", key="mis_waste"):
+            st.html(viz.loss_chart(categories))
+            with st.expander("品类报损明细"):
+                ui.table([{"品类": row["category"], "报损": ui.money(row["waste_cost"]),
+                           "报损率": ui.pct(row["waste_rate"]), "售罄次数": row["soldout_days"],
+                           "入库件数": row["in_qty"]} for row in categories])
 
-    with ui.card("缺货与询价", key="mis_shortage"):
-        ui.facts([("售罄占比", ui.pct(stockout_share) if stockout_share is not None else "—"),
-                  ("询价件数", f"{inquiry_qty:,} 件"),
-                  ("询价对应销售额", ui.money(inquiry_value))])
-        if inquiries:
-            with st.expander("询价登记明细"):
-                ui.table([{"商品": row["name"], "询价件数": row["qty"], "对应金额": ui.money(row["amount"]),
-                           "品类": row["category"]} for row in inquiries])
-        else:
-            st.caption("这段时间没有询价。可在收银页登记卖完后仍有人想买的数量。")
+        with ui.card("缺货与询价", key="mis_shortage"):
+            ui.facts([("售罄占比", ui.pct(stockout_share) if stockout_share is not None else "—"),
+                      ("售罄单品日", f"{stockouts:,} / {product_days:,}"),
+                      ("询价件数", f"{inquiry_qty:,} 件"),
+                      ("询价估算金额", ui.money(inquiry_value))], css_class="mis_shortage_facts")
+            if inquiries:
+                with st.expander("询价登记明细"):
+                    ui.table([{"商品": row["name"], "询价件数": row["qty"], "对应金额": ui.money(row["amount"]),
+                               "品类": row["category"]} for row in inquiries])
 
-
-@st.cache_data(ttl=600, scope="session", max_entries=4, show_spinner=False)
-def evaluation(days, revision):
-    return api.scoreboard(days)
-
-
-with st.container(key="mis_analysis_details"):
-    with ui.card("预测与实际", f"近 {days} 天的订货代价回放"):
+    with ui.card("订货代价回放", detail=f"近 {days} 天", key="mis_replay"):
         replay = evaluation(days, ui.data_version())
         if replay["days"]:
             ui.facts([("按实际订货", ui.money(replay["money_actual"])),
                       ("按模型建议", ui.money(replay["money_model"])),
-                      ("估算差额", ui.money(replay["money_saved"]))])
-            st.caption("两种订法采用同一需求估计。差额为模拟结果。")
+                      ("估算差额", ui.money(replay["money_saved"]))], css_class="mis_replay_facts")
         with st.expander("预测误差与归因"):
             report = Path(__file__).resolve().parents[1] / "docs" / "eval_wape.csv"
             if report.is_file():
                 evidence = pd.read_csv(report)
                 selected = evidence[evidence["口径"].str.contains("补齐|销量|干净日")]
+                st.markdown("**仿真回测**")
                 ui.table([{"口径": row["口径"], "MAPE": f"{row['MAPE']:.1f}%", "WAPE": f"{row['WAPE']:.1f}%",
                            "偏差": f"{row['WPE']:+.1f}%", "样本": int(row["样本"])}
                           for _, row in selected.iterrows()])
-                st.caption("仿真验证用售罄补齐、原始销量与未售罄日三种口径进行对照。")
             kinds = {"model": "预测偏差", "data": "售罄影响", "human": "人工调整", "none": "偏差较小"}
             ui.table([{"商品": row["name"], "预测值": row["predicted"], "实售": row["actual"],
                        "误差率": "—" if row["kind"] == "data" else
                        f"{(row['actual'] - row['predicted']) / max(row['predicted'], 1):+.0%}",
                        "归因": kinds.get(row["kind"], "待核对")} for row in api.day_review(end)])
-    with ui.card("近期经营建议"):
+    with ui.card("近期经营建议", key="mis_recommendations"):
         tips = board.headline(days)
         if tips:
-            items = "".join(f'<li><strong>{escape(tip["sku"])}</strong><small>{escape(tip["kind"])}</small>'
+            items = "".join(f'<li><div class="mis-insight-head"><strong>{escape(tip["sku"])}</strong>'
+                            f'<small>{escape(tip["kind"])}</small></div>'
                             f'<p>{escape(tip["text"])}</p></li>' for tip in tips)
             st.html(f'<ul class="mis-insights">{items}</ul>')
         else:
-            st.caption("这段时间没有触发提醒。")
-
-ui.foot("报损率按登记报损件数除以已到货件数计算。售罄占比按单品日计算。询价对应销售额按档案售价估算。")
+            st.caption("暂无经营建议。")

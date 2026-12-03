@@ -12,7 +12,7 @@ owner = user["role"] == "owner"
 
 SRC_DB = {"自制": "自制", "外购": "进货"}
 
-ui.scene("系统设置", "管理商品档案、导入历史流水和维护账号。", icon="settings")
+ui.scene("系统设置", icon="settings")
 if notice := st.session_state.pop("settings_notice", None):
     st.success(notice)
 rows = api.sku_rows(user["role"])
@@ -24,10 +24,13 @@ def list_block():
         catalog = st.container()
         edit = st.container()
 
-    with catalog, ui.card("商品档案", "用商品名、编号或短码查找商品。"):
-        search = st.text_input("搜索商品", placeholder="例如 牛角包 或 SH202").strip().casefold()
-        matches = [row for row in rows if any(search in str(row.get(field) or "").casefold()
-                    for field in ("sku_id", "name", "barcode", "category"))]
+    with catalog, ui.card("商品档案"):
+        with st.container(key="mis_catalog_controls"):
+            search = st.text_input("搜索商品", placeholder="例如 牛角包 或 SH202").strip().casefold()
+            matches = [row for row in rows if any(search in str(row.get(field) or "").casefold()
+                       for field in ("sku_id", "name", "barcode", "category"))]
+            if owner and matches:
+                st.html('<a class="mis-jump" href="#mis_edit_product">编辑商品</a>')
         if st.session_state.get("catalog_search") != search:
             st.session_state.update(catalog_search=search, catalog_page=1)
         if not matches:
@@ -37,7 +40,6 @@ def list_block():
                 ui.product(row, " · ".join(filter(None, (row["barcode"] or row["sku_id"], row["spec"], row["category"]))))
                 ui.facts([("售价", ui.money(row["price"])),
                           ("保质期", f"{row['shelf_life_days']} 天")])
-        st.caption(f"共 {len(matches)} 款")
 
     if not owner:
         return
@@ -45,7 +47,7 @@ def list_block():
     with edit:
         if matches:
             choices = {row["sku_id"]: row for row in matches}
-            with ui.card("编辑商品"):
+            with ui.card("编辑商品", key="mis_edit_product"):
                 sku_id = st.selectbox("选择要编辑的商品", list(choices),
                                       format_func=lambda key: f"{choices[key]['name']} · {key}", key="edit_sku")
                 current = choices[sku_id]
@@ -112,12 +114,7 @@ def add_block():
 
 # ---------------------------------------------------------------- 批量导入
 def catalog_block():
-    c1, c2 = st.columns([1, 3])
-    with c1:
-        st.download_button("下载模板", api.catalog_template(), "商品资料模板.csv",
-                           "text/csv", width="stretch")
-    with c2:
-        st.caption("表头固定：编号,品名,品类,规格,来源,进价,售价,临期价,保质期,条码,供货商")
+    st.download_button("下载模板", api.catalog_template(), "商品资料模板.csv", "text/csv")
     up = st.file_uploader("上传商品资料 CSV", type=["csv", "txt"], key="sku_up")
     pasted = st.text_area("或粘贴内容", height=90, key="sku_paste",
                           placeholder="编号,品名,品类,规格,来源,进价,售价,临期价,保质期,条码,供货商",
@@ -160,15 +157,9 @@ def catalog_block():
 
 # ---------------------------------------------------------------- 历史流水
 def sale_block():
-    st.caption("仅首次迁移历史数据时用；日常销售由收银自动记录")
-    c1, c2 = st.columns([1, 3])
-    with c1:
-        st.download_button("下载模板", api.import_template(), "销售流水模板.csv",
-                           "text/csv", width="stretch")
-    with c2:
-        st.caption("表头固定：日期,单品,数量,单价,时段；单价与时段可留空")
+    st.download_button("下载模板", api.import_template(), "销售流水模板.csv", "text/csv")
 
-    up = st.file_uploader("上传 CSV", type=["csv", "txt"], key="sale_up")
+    up = st.file_uploader("上传销售流水 CSV", type=["csv", "txt"], key="sale_up")
     pasted = st.text_area("或粘贴内容", height=90, key="sale_paste",
                           placeholder="日期,单品,数量\n2026-11-10,SH203,26",
                           label_visibility="collapsed")
@@ -247,8 +238,6 @@ def account_block():
                 st.success("已重置")
             except ValueError as e:
                 st.error(str(e))
-    st.caption("店主可用全部页面；店员可用订货决策、收银结算、标签打印、系统设置（只读）。"
-               "从顶部账号菜单切换身份。")
 
 
 if not owner:
@@ -258,7 +247,7 @@ else:
         ["商品清单", "批量导入", "历史流水", "账号"], key="settings_tabs")
     with products_tab:
         list_block()
-    with import_tab, ui.card("批量导入商品", "下载模板，填好商品资料后上传并检查。"):
+    with import_tab, ui.card("批量导入商品"):
         catalog_block()
     with sales_tab, ui.card("导入历史流水"):
         sale_block()
