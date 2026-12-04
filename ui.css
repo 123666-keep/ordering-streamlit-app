@@ -204,6 +204,7 @@
   gap: 10px;
   margin: 0;
   padding: 0;
+  padding-inline-start: 0;
 }
 .mis-review-metric {
   min-width: 0;
@@ -213,8 +214,8 @@
   padding: 12px 13px;
   text-align: center;
 }
-.mis-review-metric dt { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }
-.mis-review-metric dd {
+.mis-review-label { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }
+.mis-review-value-row {
   margin: 6px 0 0;
   display: flex;
   align-items: baseline;
