@@ -263,18 +263,21 @@ def save_plan():
 @st.dialog("核对备货单")
 def review_plan():
     with st.container(key="mis_order_review_sheet"):
-        source_totals = []
+        source_items = []
         for source in ("外购", "自制"):
             rows = [(sku_id, qty) for sku_id, qty in positive.items() if by_id[sku_id]["source"] == source]
             if rows:
-                source_totals.append(
-                    f'<span>{source} {len(rows)} 款 · {sum(qty for sku_id, qty in rows)} 件</span>')
+                source_items.append(
+                    f'<div class="mis-review-source"><span class="mis-review-source-name">{source}</span>'
+                    f'<span class="mis-review-source-meta">{len(rows)} 款 · {sum(qty for sku_id, qty in rows)} 件</span></div>')
         st.html(f'<div class="mis-order-review-summary"><p class="mis-order-review-date">'
                 f'{escape(date_label)}备货 · 共 {len(positive)} 款商品</p>'
                 '<dl class="mis-order-review-totals">'
-                f'<div><dt>备货合计</dt><dd>{total_qty:,}<small> 件</small></dd></div>'
-                f'<div><dt>预计金额</dt><dd>{escape(total_cost)}</dd></div></dl>'
-                f'<div class="mis-order-review-sources">{"".join(source_totals)}</div></div>')
+                '<div class="mis-review-metric"><dt>备货合计</dt>'
+                f'<dd><span class="mis-review-value">{total_qty:,}</span><small> 件</small></dd></div>'
+                '<div class="mis-review-metric"><dt>预计金额</dt>'
+                f'<dd><span class="mis-review-value">{escape(total_cost)}</span></dd></div></dl>'
+                f'<div class="mis-order-review-sources">{"".join(source_items)}</div></div>')
         with st.expander(f"商品明细 · {len(positive)} 款"):
             lines = "".join(f'<li><span>{escape(by_id[sku_id]["name"])}</span><strong>{qty} 件</strong></li>'
                             for sku_id, qty in positive.items())
