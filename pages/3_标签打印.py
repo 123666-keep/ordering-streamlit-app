@@ -63,13 +63,21 @@ with st.container(key="mis_label_workspace"):
 with sheet, shop_ui.card("标签工作单"):
     with st.container(key="mis_label_filters"):
         categories = sorted({row["category"] for row in rows})
-        selected = st.multiselect("打印品类", categories, default=categories)
+        selected = st.session_state.setdefault("label_categories", list(categories))
+        with st.container(key="mis_label_category_chips"):
+            for category in categories:
+                active = category in selected
+                if st.button(category,
+                             key=f"label_cat_{category}",
+                             type="primary" if active else "secondary", width="stretch"):
+                    selected = [item for item in selected if item != category] if active else selected + [category]
+                    st.session_state["label_categories"] = selected
+                    st.session_state["label_page"] = 1
+                    st.rerun()
         with st.popover("纸张与日期", width="stretch"):
             paper_name = st.selectbox("纸张", list(labels.PAPERS),
                                       index=list(labels.PAPERS).index(labels.DEFAULT_PAPER))
             made = st.date_input("生产日期", value=now().date())
-    if st.session_state.get("label_categories") != selected:
-        st.session_state.update(label_categories=selected, label_page=1)
     with st.container(key="mis_label_actions"):
         for title, preset in (("沿用上次枚数", "last"), ("每款 1 枚", "one"), ("全部清零", "zero")):
             st.button(title, width="stretch", key=f"label_preset_{preset}", on_click=apply_preset, args=(preset,))
