@@ -209,7 +209,18 @@
 .mis-order-review-items li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 13px; line-height: 1.4; }
 .mis-order-review-items li + li { border-top: 1px solid var(--line); }
 .mis-order-review-items strong { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
-[role="dialog"]:has(.st-key-mis_order_review_sheet) { color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 18px; }
+.stDialog:has(> [role="dialog"]:has(.st-key-mis_order_review_sheet)) { align-items: center; }
+[role="dialog"]:has(.st-key-mis_order_review_sheet) {
+  position: fixed;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
 [role="dialog"]:has(.st-key-mis_order_review_sheet) h2 { color: var(--ink); font-family: var(--sans); font-size: 22px; }
 .mis-overview-rows { display: grid; gap: 10px; }
 .mis-overview-mobile { display: none; }
@@ -656,11 +667,16 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
   .st-key-mis_order_mobile_submit { display: flex; }
   .st-key-mis_order_side > :has(> .st-key-mis_order_mobile_submit) { order: 1; }
   [role="dialog"]:has(.st-key-mis_order_review_sheet) {
+    position: fixed;
+    inset: auto;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
     width: min(92vw, 560px);
-    max-height: 80vh;
+    max-height: 82vh;
+    margin: 0;
+    overflow: auto;
+    z-index: 1000;
   }
   .st-key-mis_order_forecast details[open] > summary { display: none; }
   .st-key-mis_tier_options button { padding-inline: 3px; }
