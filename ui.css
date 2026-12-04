@@ -187,6 +187,39 @@
   gap: 8px;
 }
 .st-key-mis_weather_rule_fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-key-mis_order_mobile_navigation, .st-key-mis_order_mobile_submit, .st-key-mis_order_weather_detail,
+.mis-order-columns, .mis-order-view { display: none; }
+.st-key-mis_order_list_card > :has(.mis-order-columns) { display: none; }
+.mis-order-review-summary { font-family: var(--sans); color: var(--ink); }
+.mis-order-review-date { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.mis-order-review-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+}
+.mis-order-review-totals dt { color: var(--muted); font-size: 12px; }
+.mis-order-review-totals dd { margin: 5px 0 0; font-size: clamp(21px, 6vw, 26px); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.mis-order-review-totals small { font-size: 13px; font-weight: 500; }
+.mis-order-review-sources { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.st-key-mis_order_review_actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.st-key-mis_order_review_actions button { min-height: 44px; border-radius: 10px; }
+.mis-order-review-items { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; color: var(--ink); font-family: var(--sans); }
+.mis-order-review-items li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 13px; line-height: 1.4; }
+.mis-order-review-items li + li { border-top: 1px solid var(--line); }
+.mis-order-review-items strong { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+[role="dialog"]:has(.st-key-mis_order_review_sheet) { color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 18px; }
+[role="dialog"]:has(.st-key-mis_order_review_sheet) h2 { color: var(--ink); font-family: var(--sans); font-size: 22px; }
+.mis-overview-rows { display: grid; gap: 10px; }
+.mis-overview-mobile { display: none; }
+.mis-overview-rows > div { display: flex; align-items: baseline; gap: 9px; }
+.mis-overview-rows > div::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: #c5a889; }
+.mis-overview-rows span { flex: 1 1 auto; color: var(--muted); font-size: 13px; }
+.mis-overview-rows strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.st-key-mis_label_category_chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-key-mis_label_category_chips > * { flex: 1 1 84px; min-width: 84px; }
+.st-key-mis_label_category_chips button { min-height: 38px; }
 .mis-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -396,6 +429,7 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
   .stVerticalBlock[class*="st-key-mis_label_row_"] { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 700px) {
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(> .st-key-mis_order_mobile_navigation) { display: none; }
   .st-key-mis_weather_panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; }
   .st-key-mis_weather_panel > :has(.mis_weather_factors) { grid-column: 2; grid-row: 1; }
   .st-key-mis_weather_panel > :has([data-testid="stPopover"]) { grid-column: 3; }
@@ -463,7 +497,7 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
   .st-key-mis_bar > :has(> .st-key-mis_nav) { display: contents; }
   .st-key-mis_bar > :has(> [data-testid="stPopover"]) { margin-left: auto; }
   .mis-brand img { width: 32px; height: 32px; }
-  .mis-brand strong { font-size: 17px; }
+  .mis-brand strong { font-size: 15px; color: var(--muted); letter-spacing: .03em; }
   .st-key-mis_nav {
     position: fixed;
     z-index: 900;
@@ -471,7 +505,7 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
     width: 100%;
     min-height: var(--mobile-bar);
     margin: 0;
-    padding: 6px calc(88px + env(safe-area-inset-right, 0px))
+    padding: 6px max(8px, env(safe-area-inset-right, 0px))
       calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
     gap: 4px;
     background: var(--paper);
@@ -479,10 +513,10 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
     box-shadow: 0 -3px 12px #3d2a1914;
   }
   .st-key-mis_nav > * { flex: 1 1 0 !important; width: 0 !important; min-width: 0; }
-  .st-key-mis_nav a { flex-direction: column; gap: 3px; width: 100%; min-height: 51px; padding: 3px 1px; }
-  .st-key-mis_nav a p { font-size: 12px; line-height: 1.15; }
+  .st-key-mis_nav a { flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 51px; padding: 3px 1px; text-align: center; }
+  .st-key-mis_nav a p { width: 100%; font-size: 12px; line-height: 1.15; text-align: center; }
   .st-key-mis_nav [class*="_active"] a { background: #f5ebdc; }
-  .mis-scene { padding: 1px 0 10px; gap: 7px; }
+  .mis-scene { margin-top: 3px; padding: 1px 0 12px; gap: 7px; }
   .mis-scene-title { gap: 9px; }
   .mis-scene-icon { width: 37px; height: 37px; border-radius: 9px; }
   .mis-scene-icon img { width: 23px; height: 23px; }
@@ -498,27 +532,136 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
   .mis-kpi { padding: 9px 10px; }
   .mis-kpi strong { font-size: clamp(20px, 5.4vw, 27px); }
   .st-key-mis_analytics_head { gap: 11px; }
-  .stVerticalBlock[class*="st-key-mis_order_row_"] {
-    grid-template-columns: minmax(0, 1fr) minmax(112px, .79fr);
-    gap: 7px 9px;
+  .mis-brand img { width: 28px; height: 28px; }
+  .mis-brand strong { font-size: 13px; font-weight: 600; }
+  .mis-scene { margin-top: 6px; padding: 0 0 10px; gap: 6px; }
+  .stApp :is(.mis-scene, .mis-entry) h1 { font-size: 22px; }
+  .st-key-mis_order_mobile_navigation { display: flex; gap: 0; }
+  .st-key-mis_order_mobile_navigation > :has(.mis-order-view) { display: none; }
+  .st-key-mis_order_mobile_navigation [role="radiogroup"] { gap: 0; padding: 0; background: none; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .st-key-mis_order_mobile_navigation [role="radio"] {
+    flex: 1 1 0;
+    padding-inline: 5px;
+    min-height: 40px !important;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent !important;
   }
-  .stVerticalBlock[class*="st-key-mis_order_row_"] > :nth-child(2) {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    padding-top: 7px;
-    border-top: 1px solid #efe4d7;
-  }
-  .stVerticalBlock[class*="st-key-mis_order_row_"] > :last-child { grid-column: 2; grid-row: 1; }
-  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis-order-facts {
+  .st-key-mis_order_mobile_navigation [role="radio"][aria-checked="true"] { border-bottom-color: var(--accent); box-shadow: none; }
+  .st-key-mis_order_mobile_navigation [role="radio"][aria-checked="true"] p { font-weight: 700; }
+  .st-key-mis_order_mobile_navigation [role="radio"] p { font-size: 14px; white-space: nowrap; }
+  .stTabs [role="tablist"] { display: flex; justify-content: space-between; gap: 0; border-bottom: 1px solid var(--line); }
+  .stTabs [role="tab"] { flex: 1 1 0; justify-content: center; padding-inline: 3px; }
+  .stTabs [role="tab"] p { font-size: 13px; white-space: nowrap; }
+  .st-key-mis_label_filters { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .st-key-mis_label_filters > :has(> [data-testid="stPopover"]) { min-width: 0; }
+  .st-key-mis_label_category_chips { gap: 7px; }
+  .st-key-mis_label_category_chips > * { flex: 0 1 auto; min-width: 76px; }
+  .st-key-mis_label_actions { gap: 8px; }
+  .st-key-mis_tier_options { gap: 8px; }
+  .st-key-mis_tier_options button { min-height: 40px; }
+  .st-key-mis_tier_options button p { font-size: 13px; }
+  .st-key-mis_order_overview .mis-kpis { display: none; }
+  .st-key-mis_order_overview .mis-overview-mobile { display: grid; gap: 9px; }
+  .st-key-mis_order_list_card > :has(.mis-order-columns) { display: block; }
+  .st-key-mis_order_heading .mis-scene { border: 0; padding-bottom: 0; }
+  .st-key-mis_order_heading .mis-date { display: none; }
+  .st-key-mis_order_top {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 8px;
   }
-  .mis-order-facts > div { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 5px; }
-  .mis-order-facts dd { margin: 0; }
+  .st-key-mis_order_heading .mis-scene-title { gap: 7px; }
+  .stApp .st-key-mis_order_heading h1 { font-size: 23px; }
+  .st-key-mis_order_heading .mis-scene-icon { width: 33px; height: 33px; }
+  .st-key-mis_order_context .st-key-mis_weather_panel { display: flex; padding: 0; border: 0; background: none; min-width: 0; }
+  .st-key-mis_weather_panel .mis-weather-lead,
+  .st-key-mis_weather_panel > :has(.mis_weather_factors) { display: none; }
+  .st-key-mis_order_context .stPopover button { padding-inline: 9px; }
+  .st-key-mis_order_context .stPopover button p { font-size: 12px; }
+  .st-key-mis_order_weather_detail { display: flex; }
+  .st-key-mis_order_workspace, .st-key-mis_order_side { gap: 13px; }
+  .st-key-mis_order_side > :has(> .st-key-mis_order_summary) { display: none; }
+  .st-key-mis_order_mobile_submit { display: flex; }
+  .st-key-mis_order_side > :has(> .st-key-mis_order_mobile_submit) { order: 1; }
+  [role="dialog"]:has(.st-key-mis_order_review_sheet) {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(92vw, 560px);
+    max-height: 80vh;
+  }
+  .st-key-mis_order_forecast details[open] > summary { display: none; }
+  .st-key-mis_tier_options button { padding-inline: 3px; }
+  [data-testid="stMain"]:has(.mis-order-view[data-view="list"])
+    .st-key-mis_order_side > :has(> :is(.st-key-mis_order_forecast, .st-key-mis_order_confirmed)),
+  [data-testid="stMain"]:has(.mis-order-view[data-view="forecast"])
+    .st-key-mis_order_workspace > :has(> .st-key-mis_order_list),
+  [data-testid="stMain"]:has(.mis-order-view[data-view="forecast"])
+    .st-key-mis_order_side > :has(> .st-key-mis_order_confirmed),
+  [data-testid="stMain"]:has(.mis-order-view[data-view="forecast"])
+    .st-key-mis_order_side > :has(> .st-key-mis_order_mobile_submit),
+  [data-testid="stMain"]:has(.mis-order-view[data-view="confirmed"])
+    .st-key-mis_order_workspace > :has(> .st-key-mis_order_list),
+  [data-testid="stMain"]:has(.mis-order-view[data-view="confirmed"])
+    .st-key-mis_order_side > :has(> :is(.st-key-mis_order_forecast, .st-key-mis_order_mobile_submit)) { display: none; }
+  .stVerticalBlock.st-key-mis_order_list_card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .st-key-mis_order_list_card > :has(.mis-card-head),
+  .st-key-mis_order_list_card > :has(.mis-order-columns) { display: none; }
+  .st-key-mis_order_list_card > :has(> .st-key-mis_filter_pair),
+  .st-key-mis_order_list_card > :has(> .st-key-mis_pager_order) { grid-column: 1 / -1; }
+  .st-key-mis_order_list_card .st-key-mis_filter_pair { grid-template-columns: minmax(0, .65fr) minmax(0, 1fr); gap: 8px; }
+  .st-key-mis_order_list_card .st-key-mis_filter_pair [data-testid="stWidgetLabel"] { display: none; }
+  .st-key-mis_order_list_card > :has(> .st-key-mis_pager_order) { order: 1; margin-top: 4px; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--paper);
+  }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] > :nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0;
+  }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] > :last-child { grid-column: 1; grid-row: 3; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .stNumberInput {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 5px;
+  }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] [data-testid="stWidgetLabel"] p { font-size: 11px; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] [data-testid="stWidgetLabel"] { margin: 0; min-height: 0; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis-product { gap: 7px; min-height: 36px; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis-product img { width: 36px; height: 36px; border: 0; background: none; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis-product strong { font-size: 15px; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis-product small { display: none; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis_order_facts > :first-child { display: none; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis_order_facts > :last-child {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis_order_facts dt { font-size: 11px; }
+  .stVerticalBlock[class*="st-key-mis_order_row_"] .mis_order_facts dd { margin: 0; font-size: 13px; font-weight: 600; }
   .st-key-mis_label_actions button { padding-inline: 4px; }
   .st-key-mis_label_actions button p { font-size: 12px; }
-  :is(.st-key-mis_checkout, .st-key-mis_order_action, .st-key-mis_label_action):has(.mis_action_active) {
+  :is(.st-key-mis_checkout, .st-key-mis_label_action):has(.mis_action_active) {
     position: fixed;
     z-index: 899;
     inset: auto 0 var(--mobile-bar);
@@ -532,7 +675,7 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
     border-top: 1px solid var(--line);
     box-shadow: 0 -3px 12px #3d2a1914;
   }
-  .st-key-mis_order_action > :has(.mis-total), .st-key-mis_label_action > :has(.mis-total) { display: block; }
+  .st-key-mis_label_action > :has(.mis-total) { display: block; }
   .stApp:has(.mis_action_active) [data-testid="stMain"] { scroll-padding-bottom: calc(var(--mobile-bar) + 80px); }
   .stApp:has(.mis_action_active) [data-testid="stMainBlockContainer"] { padding-bottom: calc(var(--mobile-bar) + 89px); }
   .stApp :is(.stButton, .stFormSubmitButton, .stDownloadButton, .stPopover) button,
