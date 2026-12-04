@@ -211,12 +211,14 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 13px;
+  text-align: center;
 }
-.mis-review-metric dt { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.mis-review-metric dt { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: center; }
 .mis-review-metric dd {
   margin: 6px 0 0;
   display: flex;
   align-items: baseline;
+  justify-content: center;
   gap: 4px;
   min-width: 0;
 }
@@ -236,7 +238,18 @@
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.mis-review-source { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mis-review-source {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: center;
+}
 .mis-review-source-name { color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.4; }
 .mis-review-source-meta { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .st-key-mis_order_review_actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
