@@ -47,8 +47,10 @@ def style():
 
 
 def hide_cloud_badge():
-    """隐藏 Streamlit Cloud 在外层页面注入的访客挂件（位于应用 iframe 之外）。
+    """隐藏 Streamlit Cloud 在外层页面注入的挂件（位于应用 iframe 之外）。
 
+    覆盖两类：访客身份看到的 viewerBadge（标识 + 创作者头像），
+    店主身份看到的 Manage app 终端按钮与面板。
     本地直开时 window.parent 即自身，脚本自动空转；跨域或被拦截时静默跳过，
     任何异常都不影响应用本身。
     """
@@ -65,11 +67,21 @@ def hide_cloud_badge():
       return d && d.documentElement ? d : null;
     } catch (e) { return null; }
   }
+  var CLASSES = ["viewerBadge", "gzau3", "terminalButton", "terminalContainer", "terminalResizable", "rix23"];
+  var TEXT = /manage app|hosted with|github/i;
+  function cls(n) {
+    var c = n && n.className;
+    return c && c.baseVal !== undefined ? c.baseVal : (c || "");
+  }
   function hide() {
     var d = shellDoc();
     if (!d) return;
-    d.querySelectorAll('[class*="viewerBadge"],[class*="gzau3"]').forEach(function (n) {
-      n.style.display = 'none';
+    d.querySelectorAll("body *").forEach(function (n) {
+      if (/^(IFRAME|SCRIPT|STYLE|LINK|BODY|HTML)$/.test(n.tagName)) return;
+      var c = String(cls(n));
+      var hit = CLASSES.some(function (k) { return c.indexOf(k) !== -1; });
+      if (!hit && /^(BUTTON|A)$/.test(n.tagName) && TEXT.test(n.textContent || "")) hit = true;
+      if (hit) n.style.display = "none";
     });
   }
   hide();

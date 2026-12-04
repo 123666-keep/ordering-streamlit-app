@@ -440,7 +440,7 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
     width: 100%;
     min-height: var(--mobile-bar);
     margin: 0;
-    padding: 6px max(8px, env(safe-area-inset-right, 0px))
+    padding: 6px calc(88px + env(safe-area-inset-right, 0px))
       calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
     gap: 4px;
     background: var(--paper);
