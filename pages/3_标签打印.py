@@ -4,13 +4,13 @@ import json
 
 import streamlit as st
 
-import ui
+import shop_ui
 from core import api, labels
 from core.hours import now
 
-ui.page("标签打印", "🏷️")
-ui.guard()
-ui.scene("打印商品标签", icon="labels")
+shop_ui.page("标签打印", "🏷️")
+shop_ui.guard()
+shop_ui.scene("打印商品标签", icon="labels")
 
 if not labels.FONT_OK:
     st.warning("找不到中文字体。请检查应用自带的标签字体文件。")
@@ -33,7 +33,7 @@ last = api.label_plan()
 work = st.session_state.setdefault("label_work", {})
 version = st.session_state.get("label_version", 0)
 for sku_id, row in by_id.items():
-    regular, clearance = ui.unit_prices(row)
+    regular, clearance = shop_ui.unit_prices(row)
     work.setdefault(sku_id, {"regular_qty": last.get(sku_id, 0), "regular_price": regular,
                              "clearance_qty": 0, "clearance_price": clearance})
 
@@ -60,7 +60,7 @@ with st.container(key="mis_label_workspace"):
     sheet = st.container(key="mis_label_sheet")
     summary = st.container(key="mis_label_summary")
 
-with sheet, ui.card("标签工作单"):
+with sheet, shop_ui.card("标签工作单"):
     with st.container(key="mis_label_filters"):
         categories = sorted({row["category"] for row in rows})
         selected = st.multiselect("打印品类", categories, default=categories)
@@ -74,10 +74,10 @@ with sheet, ui.card("标签工作单"):
         for title, preset in (("沿用上次枚数", "last"), ("每款 1 枚", "one"), ("全部清零", "zero")):
             st.button(title, width="stretch", key=f"label_preset_{preset}", on_click=apply_preset, args=(preset,))
     filtered = [row for row in rows if row["category"] in selected]
-    for row in ui.pager(filtered, "label", size=4):
+    for row in shop_ui.pager(filtered, "label", size=4):
         sku_id = row["sku_id"]
         with st.container(key=f"mis_label_row_{sku_id}"):
-            ui.product(row, f"{row['category']} · {row['barcode'] or sku_id}")
+            shop_ui.product(row, f"{row['category']} · {row['barcode'] or sku_id}")
             with st.container(key=f"mis_label_fields_{sku_id}"):
                 field(sku_id, "正价枚数", "regular_qty")
                 field(sku_id, "售价（元）", "regular_price", is_price=True)
@@ -86,7 +86,7 @@ with sheet, ui.card("标签工作单"):
     if not filtered:
         st.caption("请选择要打印的品类。")
 
-with summary, ui.card("打印汇总"):
+with summary, shop_ui.card("打印汇总"):
     config = labels.paper(paper_name)
     per_page = labels.per_page(paper_name)
     selected_work = {row["sku_id"]: work[row["sku_id"]] for row in filtered}
@@ -96,14 +96,14 @@ with summary, ui.card("打印汇总"):
     page_count = (quantity + per_page - 1) // per_page
     amount = sum(entry["regular_qty"] * entry["regular_price"] +
                  entry["clearance_qty"] * entry["clearance_price"] for entry in selected_work.values())
-    ui.facts([("待打印", f"{quantity} 枚"), ("预计纸张", f"{page_count} 页"), ("标签面值", ui.money(amount))],
+    shop_ui.facts([("待打印", f"{quantity} 枚"), ("预计纸张", f"{page_count} 页"), ("标签面值", shop_ui.money(amount))],
              css_class="mis_summary")
     st.caption(f"正价 {regular_count} 枚 · 临期 {deal_count} 枚")
     signature = (paper_name, made, tuple((sku_id, tuple(entry.items())) for sku_id, entry in selected_work.items()))
     output = st.session_state.get("label_output")
     with st.container(key="mis_label_action"):
         if quantity:
-            ui.action_total("标签合计", f"{quantity} 枚", active=True)
+            shop_ui.action_total("标签合计", f"{quantity} 枚", active=True)
         if output and output[0] == signature:
             st.download_button("下载标签 PDF", output[2], f"labels_{made.isoformat()}.pdf",
                                "application/pdf", width="stretch", type="primary", on_click="ignore")
