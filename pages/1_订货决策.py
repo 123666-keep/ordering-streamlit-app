@@ -224,7 +224,8 @@ with st.container(key="mis_order_overview"):
         f'<div><span>{escape(label)}</span><strong>{escape(str(value))}</strong></div>'
         for label, value, detail, tone in overview
     )
-    st.html(f'<div class="mis-overview-rows mis-overview-mobile">{overview_rows}</div>')
+    with st.expander("建议备货概况", expanded=False):
+        st.html(f'<div class="mis-overview-rows mis-overview-mobile">{overview_rows}</div>')
 
 with st.container(key="mis_order_mobile_navigation"):
     view = st.segmented_control("备货内容", ["list", "forecast", "confirmed"], default="list",
