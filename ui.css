@@ -160,6 +160,33 @@
 }
 .stApp .mis-card-head h2 { margin: 0; padding: 0; font-size: 18px; line-height: 1.4; font-weight: 700; }
 .stApp .mis-card-head p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.st-key-mis_weather_panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px 18px;
+  align-items: center;
+  min-width: 0;
+  padding: 12px 15px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.mis-weather-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.stApp .mis-weather-lead h2 { margin: 0; padding: 0; font-size: 15px; line-height: 1.45; }
+.mis-weather-lead strong, .mis-weather-lead small { overflow-wrap: anywhere; }
+.mis-weather-lead strong { font-size: 14px; }
+.mis-weather-lead small { color: var(--muted); font-size: 12px; }
+.mis-weather-lead small:empty { display: none; }
+.st-key-mis_weather_panel > :has(.mis_weather_factors) { grid-column: 1 / -1; grid-row: 2; }
+.st-key-mis_weather_panel > :has([data-testid="stPopover"]) { grid-column: 2; grid-row: 1; }
+.mis_weather_factors dd { font-variant-numeric: tabular-nums; }
+.st-key-mis_settings_weather { max-width: 680px; }
+.st-key-mis_weather_coords, .st-key-mis_weather_rule_fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.st-key-mis_weather_rule_fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mis-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -228,8 +255,7 @@
 .st-key-mis_form_pair, [class*="st-key-mis_inquiry_actions"], [class*="st-key-mis_label_fields"],
 .st-key-mis_payment, .st-key-mis_checkout { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .st-key-mis_label_actions, .st-key-mis_tier_options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.st-key-mis_tier_options button p, .mis-tier-choice { font-size: 12px; }
-.mis-tier-choice { border: 1px solid var(--line); border-radius: 8px; padding: 6px; text-align: center; }
+.st-key-mis_tier_options button p { font-size: 12px; }
 .stApp .mis-tier-heading { margin: 0; padding: 0; font-size: 15px; }
 .st-key-mis_filter_pair { grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); gap: 10px; }
 .st-key-mis_catalog_controls, .st-key-mis_label_filters {
@@ -370,6 +396,9 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
   .stVerticalBlock[class*="st-key-mis_label_row_"] { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 700px) {
+  .st-key-mis_weather_panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; }
+  .st-key-mis_weather_panel > :has(.mis_weather_factors) { grid-column: 2; grid-row: 1; }
+  .st-key-mis_weather_panel > :has([data-testid="stPopover"]) { grid-column: 3; }
   .st-key-mis_analytics_head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0; }
   .st-key-mis_pos_workspace {
     grid-template: "entry bill" auto "logs bill" 1fr / minmax(0, 1fr) minmax(0, 1fr);
@@ -417,6 +446,8 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
 }
 @media (max-width: 699px) {
   :root { --gap: 13px; }
+  .mis-weather-lead h2 { flex-basis: 100%; }
+  .st-key-mis_weather_rule_fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-testid="stMain"] { scroll-padding: 8px 0 calc(var(--mobile-bar) + 13px); }
   [data-testid="stMainBlockContainer"] {
     padding: 11px clamp(12px, 3.65vw, 22px) calc(var(--mobile-bar) + 16px);

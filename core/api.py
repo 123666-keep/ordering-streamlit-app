@@ -16,9 +16,13 @@ from datetime import date as _date, datetime, timedelta
 
 import json
 
-from . import connect, metrics, pipeline, review, rules, importer, auth, catalog
+from . import connect, metrics, pipeline, review, rules, importer, auth, catalog, weather
 from . import hours
 from .hours import OPEN_H, CLOSE_H
+
+WEATHER_CONDITIONS = weather.CONDITIONS
+WEATHER_FACTOR_RANGE = (weather.FACTOR_MIN, weather.FACTOR_MAX)
+WEATHER_HISTORY_DAYS = weather.MIN_HISTORY_DAYS
 
 
 def _today(d=None) -> str:
@@ -53,52 +57,103 @@ def today_tasks(day: str | None = None) -> list[dict]:
     return rules.today_tasks(day)
 
 
-# ---------------------------------------------------------------- 预测
-def predict(sku_id: str, day: str | None = None) -> dict:
-    """单品的次日预测。
+def weather_settings():
+    with closing(connect()) as conn:
+        return weather.settings(conn)
 
-    返回 {
-        "sku_id", "name", "day",
-        "value": 33, "lo": 24, "hi": 38, "level": 0.90,
-        "explain": [{"label": "基准", "value": 26}, {"label": "星期", "value": "×1.28"}, ...],
-        "confidence": "normal" | "low"
-    }
-    """
-    day = _today(day)
-    conn = connect()
-    s = conn.execute("SELECT sku_id, name FROM sku WHERE sku_id=?", (sku_id,)).fetchone()
-    if s is None:
+
+def save_weather_settings(city, latitude, longitude, automatic):
+    with closing(connect()) as conn:
+        weather.save_settings(conn, city, latitude, longitude, automatic)
+
+
+def weather_factors(category, settings):
+    return {condition: weather.factor_for(category, condition, settings["overrides"])
+            for condition in WEATHER_CONDITIONS}
+
+
+def save_weather_factors(category, factors):
+    with closing(connect()) as conn:
+        weather.save_factors(conn, category, factors)
+
+
+def weather_for_day(day, *, fetch=False):
+    with closing(connect()) as conn:
+        return weather.for_day(conn, day, fetch=fetch)
+
+
+def weather_condition(day):
+    with closing(connect()) as conn:
+        return weather.for_day(conn, day)["condition"]
+
+
+def set_manual_weather(day, condition):
+    with closing(connect()) as conn:
+        weather.set_manual(conn, day, condition)
+
+
+def calendar_today():
+    return weather.today()
+
+
+def weather_adjustment(context, forecast=None):
+    factor = forecast["weather_factor"] if forecast else 1.0
+    if context["condition"] is None:
+        explanation = "沿用基准预测"
+    elif not forecast or not forecast["weather_eligible"]:
+        explanation = "历史样本不足 · ×1.00"
+    elif factor == 1.0:
+        explanation = "天气不调整该品类 · ×1.00"
+    else:
+        explanation = f"天气修正 ×{factor:.2f}"
+    return {"condition": context["condition"], "factor": factor, "source": context["source"],
+            "fetched_at": context["fetched_at"], "explanation": explanation}
+
+
+def _sku_weather(conn, sku_id, day, weather_day):
+    sku = conn.execute("SELECT name, category FROM sku WHERE sku_id=?", (sku_id,)).fetchone()
+    if sku is None:
         raise KeyError(f"没有这个商品: {sku_id}")
-
-    wd = datetime.strptime(day, "%Y-%m-%d").weekday()
-    r = pipeline.predict_sku(sku_id, wd, conn)
-    if r is None:
-        raise ValueError(f"{sku_id} 没有销售记录，无法预测")
-
-    return {
-        "sku_id": sku_id, "name": s["name"], "day": day,
-        "value": r["value"], "lo": r["lo"], "hi": r["hi"],
-        "level": r["level"], "explain": r["explain"],
-        "confidence": r["confidence"],
-    }
+    context = weather_day if weather_day is not None else weather.for_day(conn, day)
+    if context["day"] != day:
+        raise ValueError("天气与备货日期不一致。")
+    factor = weather.factor_for(sku["category"], context["condition"], context["overrides"])
+    return sku, context, factor
 
 
-# ---------------------------------------------------------------- 三档建议
-def suggest(sku_id: str, day: str | None = None) -> dict:
-    """把预测换成三档建议，每档带代价。
+def _prediction(sku_id, name, day, result, context):
+    return {"sku_id": sku_id, "name": name, "day": day, "value": result["value"],
+            "base_value": result["base_value"], "lo": result["lo"], "hi": result["hi"],
+            "level": result["level"], "explain": result["explain"],
+            "confidence": result["confidence"], "weather": weather_adjustment(context, result)}
 
-    返回 {"sku_id", "day", "tiers": [{"key","name","qty","waste","stockout"}],
-          "recommend": "normal"}
-    """
+
+def predict(sku_id: str, day: str | None = None, *, weather_day=None) -> dict:
+    """返回单品需求预测及本次采用的天气。"""
     day = _today(day)
-    wd = datetime.strptime(day, "%Y-%m-%d").weekday()
-    conn = connect()
-    r = pipeline.suggest_sku(sku_id, wd, conn)
-    if r is None:
+    weekday = _date.fromisoformat(day).weekday()
+    with closing(connect()) as conn:
+        sku, context, factor = _sku_weather(conn, sku_id, day, weather_day)
+        result = pipeline.predict_sku(sku_id, weekday, conn, weather_factor=factor, before_day=day)
+    if result is None:
+        raise ValueError(f"{sku_id} 没有销售记录，无法预测")
+    return _prediction(sku_id, sku["name"], day, result, context)
+
+
+def suggest(sku_id: str, day: str | None = None, *, weather_day=None) -> dict:
+    """同一份预测生成三档建议和报童最优量。"""
+    day = _today(day)
+    weekday = _date.fromisoformat(day).weekday()
+    with closing(connect()) as conn:
+        sku, context, factor = _sku_weather(conn, sku_id, day, weather_day)
+        result = pipeline.suggest_sku(sku_id, weekday, conn, weather_factor=factor, before_day=day)
+    if result is None:
         raise ValueError(f"{sku_id} 没有销售记录，无法给建议")
+    prediction = _prediction(sku_id, sku["name"], day, result["prediction"], context)
     return {"sku_id": sku_id, "day": day,
-            "tiers": r["tiers"], "recommend": r["recommend"],
-            "optimum": r.get("optimum")}
+            "tiers": result["tiers"], "recommend": result["recommend"],
+            "optimum": result["optimum"], "prediction": prediction,
+            "weather": prediction["weather"]}
 
 
 # ---------------------------------------------------------------- 记录
@@ -117,12 +172,26 @@ def record_decision(sku_id: str, qty: int, reason: str | None = None,
             "reason": reason or "", "ts": ts, "suggested": suggested}
 
 
-def _write_order(conn, sku_id, qty, reason, day, user, ts):
+def _write_order(conn, sku_id, qty, reason, day, user, ts, plan_item=None):
     row = conn.execute("SELECT cost FROM sku WHERE sku_id=?", (sku_id,)).fetchone()
     if row is None:
         raise KeyError(f"没有这个商品: {sku_id}")
-    forecast = pipeline.predict_sku(sku_id, _date.fromisoformat(day).weekday(), conn)
-    suggested = forecast["value"] if forecast else qty
+    if plan_item is None:
+        _, context, factor = _sku_weather(conn, sku_id, day, None)
+        forecast = pipeline.predict_sku(sku_id, _date.fromisoformat(day).weekday(), conn,
+                                        weather_factor=factor, before_day=day)
+        adjustment = weather_adjustment(context, forecast)
+        suggested = forecast["value"] if forecast else qty
+    else:
+        forecast = plan_item["prediction"]
+        adjustment = plan_item["weather"]
+        suggested = plan_item["recommendation"]
+    params = {"reason": reason or "", "target_day": day,
+              "weather_condition": adjustment["condition"], "weather_factor": adjustment["factor"],
+              "weather_source": adjustment["source"], "weather_fetched_at": adjustment["fetched_at"],
+              "weather_explanation": adjustment["explanation"],
+              "baseline_demand": forecast["base_value"] if forecast else None,
+              "adjusted_demand": forecast["value"] if forecast else None}
     conn.execute(
         "DELETE FROM stock_move WHERE sku_id=? AND day=? AND status='在途'",
         (sku_id, day))
@@ -135,45 +204,46 @@ def _write_order(conn, sku_id, qty, reason, day, user, ts):
         "INSERT INTO decision_log (ts, username, sku_id, params_json, q_star, "
         "adopted_qty, adopted) VALUES (?,?,?,?,?,?,?)",
         (ts, user, sku_id,
-         json.dumps({"reason": reason or "", "target_day": day}, ensure_ascii=False),
+         json.dumps(params, ensure_ascii=False),
          suggested, qty, 0 if reason else 1))
     return suggested
 
 
-def confirm_order_plan(quantities, day, user):
+def confirm_order_plan(quantities, day, user, *, plan=None):
     """Save the complete work order atomically, including cancellations."""
     if any(int(qty) != qty or not 0 <= qty <= 999 for qty in quantities.values()):
-        raise ValueError("实订量须为 0 至 999 的整数。")
+        raise ValueError("备货量须为 0 至 999 的整数。")
     ts = datetime.now().isoformat(timespec="seconds")
     with closing(connect()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         for sku_id, qty in quantities.items():
-            _write_order(conn, sku_id, int(qty), None, day, user, ts)
+            _write_order(conn, sku_id, int(qty), None, day, user, ts,
+                         plan_item=plan[sku_id] if plan is not None else None)
 
 
-def decisions(day: str | None = None) -> dict:
-    """目标到货日已确认的订货记录，按 sku_id 取最新一条。
+def decisions(day: str | None = None, *, quantities_only: bool = False) -> dict:
+    """按商品读取目标日最后一次确认，执行视图只取确认数量。
 
-    只认订货决策（params_json 里带 target_day），到货差异那类留痕不算。
+    只读取 params_json 中带 target_day 的备货记录。
     """
     day = _today(day)
-    conn = connect()
-    pat = '%"target_day": "' + day + '"}%'
-    rows = conn.execute(
-        "SELECT sku_id, adopted_qty, q_star, ts, username, params_json "
-        "FROM decision_log WHERE params_json LIKE ? ORDER BY id DESC",
-        (pat,)).fetchall()
+    columns = "sku_id, adopted_qty"
+    if not quantities_only:
+        columns += ", q_star, ts, username, params_json"
+    with closing(connect()) as conn:
+        rows = conn.execute(
+            f"SELECT {columns} FROM decision_log WHERE CASE WHEN json_valid(params_json) "
+            "THEN json_extract(params_json, '$.target_day') END = ? ORDER BY id DESC",
+            (day,)).fetchall()
     out = {}
-    for r in rows:
-        if r["sku_id"] in out:
+    for row in rows:
+        if row["sku_id"] in out:
             continue
-        try:
-            reason = json.loads(r["params_json"]).get("reason") or ""
-        except Exception:
-            reason = ""
-        out[r["sku_id"]] = {"qty": int(r["adopted_qty"] or 0),
-                            "suggested": r["q_star"], "ts": r["ts"],
-                            "user": r["username"], "reason": reason}
+        decision = {"qty": int(row["adopted_qty"] or 0)}
+        if not quantities_only:
+            reason = json.loads(row["params_json"]).get("reason") or ""
+            decision.update(suggested=row["q_star"], ts=row["ts"], user=row["username"], reason=reason)
+        out[row["sku_id"]] = decision
     return out
 
 
@@ -314,7 +384,7 @@ def record_sale(sku_id: str, qty: int, hour: int | None = None,
         raise KeyError(f"没有这个商品: {sku_id}")
 
     h = max(OPEN_H, min(CLOSE_H - 1, int(hour if hour is not None else hours.now_hour())))
-    wd = datetime.strptime(day, "%Y-%m-%d").weekday()
+    wd = _date.fromisoformat(day).weekday()
     conn.execute(
         "INSERT INTO sales (sku_id, day, hour, weekday, qty, unit_price) "
         "VALUES (?,?,?,?,?,?)",
@@ -388,11 +458,14 @@ def order_list(day: str | None = None) -> dict:
     """
     day = _today(day)
     conn = connect()
-    wd = datetime.strptime(day, "%Y-%m-%d").weekday()
+    wd = _date.fromisoformat(day).weekday()
+    context = weather.for_day(conn, day)
     out = {"day": day, "purchase": [], "make": []}
     for s in _skus(conn):
         try:
-            q = int(pipeline.suggest_sku(s["sku_id"], wd, conn)["tiers"][1]["qty"])
+            factor = weather.factor_for(s["category"], context["condition"], context["overrides"])
+            q = int(pipeline.suggest_sku(s["sku_id"], wd, conn, weather_factor=factor,
+                                         before_day=day)["tiers"][1]["qty"])
         except Exception:
             q = int(round(float(s["mu"] or 0)))
         item = {"sku_id": s["sku_id"], "name": s["name"], "category": s["category"],
@@ -454,7 +527,7 @@ def order_csv(kind: str = "purchase", day: str | None = None,
     w = csv.writer(buf)
     if kind == "make":
         rows = data["make"]
-        w.writerow(["自制排产单", data["day"]])
+        w.writerow(["自制备货单", data["day"]])
         w.writerow(["品名", "规格", "数量", "单位"])
         for x in rows:
             w.writerow([x["name"], x["spec"] or "-", x["qty"], "件"])
@@ -464,7 +537,7 @@ def order_csv(kind: str = "purchase", day: str | None = None,
     blocks = data["by_supplier"]
     if supplier:
         blocks = [b for b in blocks if b["supplier"] == supplier]
-    w.writerow(["进货单", data["day"], f"共 {sum(b['kinds'] for b in blocks)} 款"])
+    w.writerow(["外购备货单", data["day"], f"共 {sum(b['kinds'] for b in blocks)} 款"])
     for b in blocks:
         w.writerow([])
         w.writerow([f"供货商：{b['supplier']}"])
@@ -553,17 +626,12 @@ def void_sale(ids: list[int], reason: str = "") -> dict:
 
 # ---------------------------------------------------------------- 商品档案维护
 def sku_rows(role: str = "owner") -> list[dict]:
-    """商品档案列表。店员看不到进价与残值，查询层就不返回。"""
-    conn = connect()
-    rows = [dict(r) for r in conn.execute(
-        "SELECT sku_id, barcode, name, category, cost, price, salvage, "
-        "shelf_life_days, mu, source, spec, supplier FROM sku ORDER BY category, sku_id")]
-    if role != "owner":
-        for r in rows:
-            r.pop("cost", None)
-            r.pop("salvage", None)
-            r.pop("mu", None)
-    return rows
+    """列出商品档案。价格、成本、残值和预测参数仅用于店主档案。"""
+    columns = "sku_id, barcode, name, category, shelf_life_days, source, spec, supplier"
+    if role == "owner":
+        columns += ", cost, price, salvage, mu"
+    with closing(connect()) as conn:
+        return [dict(row) for row in conn.execute(f"SELECT {columns} FROM sku ORDER BY category, sku_id")]
 
 
 def set_sku_meta(sku_id: str, source: str | None = None,
@@ -574,7 +642,7 @@ def set_sku_meta(sku_id: str, source: str | None = None,
         raise KeyError(f"没有这个商品: {sku_id}")
     if source:
         if source not in ("自制", "进货"):
-            raise ValueError("来源只能是「自制」或「进货」")
+            raise ValueError("来源请选择「自制」或「外购」")
         conn.execute("UPDATE sku SET source=? WHERE sku_id=?", (source, sku_id))
     if spec is not None:
         conn.execute("UPDATE sku SET spec=? WHERE sku_id=?", (spec.strip() or None, sku_id))
@@ -612,7 +680,7 @@ def update_sku(sku_id: str, cost: float | None = None, price: float | None = Non
     if new["price"] <= new["cost"]:
         raise ValueError("售价必须高于进价，否则每卖一件都在亏")
     if new["salvage"] >= new["cost"]:
-        raise ValueError("残值必须低于进价，否则多订一件反而赚钱")
+        raise ValueError("临期价必须低于成本。")
     if not 1 <= new["shelf_life_days"] <= 7:
         raise ValueError("保质期只支持 1 至 7 天")
 

@@ -11,9 +11,10 @@ from core import auth, connect
 from core.metrics import ensure_today
 
 ROOT = Path(__file__).resolve().parent
+BRAND = "备鲜有度"
 ROLE_CN = {"owner": "店主", "clerk": "店员"}
 PAGES = (
-    ("订货决策", "订货", "pages/1_订货决策.py", "order", False),
+    ("备货决策", "备货", "pages/1_订货决策.py", "order", False),
     ("收银结算", "收银", "pages/2_收银结算.py", "register", False),
     ("标签打印", "标签", "pages/3_标签打印.py", "labels", False),
     ("经营分析", "分析", "pages/4_经营分析.py", "board", True),
@@ -98,7 +99,7 @@ def hide_cloud_badge():
 
 
 def page(title, icon="🧺"):
-    st.set_page_config(page_title=f"{title} · 该订多少", page_icon=icon, layout="wide")
+    st.set_page_config(page_title=f"{title} · {BRAND}", page_icon=icon, layout="wide")
     st.html(style())
     hide_cloud_badge()
     st.session_state["mis_active_page"] = title
@@ -186,37 +187,55 @@ def unit_prices(row):
     return regular, float(row["salvage"] or 0) or round(regular * .5, 2)
 
 
+def authenticate(account_key, password_key):
+    account = st.session_state[account_key].strip()
+    password = st.session_state[password_key]
+    with closing(connect()) as database:
+        user = auth.check(database, account, password)
+        if user:
+            ensure_today(database)
+    if user:
+        st.session_state["user"] = user
+    else:
+        st.session_state["mis_login_failed"] = True
+
+
 def login():
     if user := st.session_state.get("user"):
         return user
     with st.container(key="mis_login"):
         st.html(f'<div class="mis-entry"><img src="{art("storefront-ink.svg")}" alt="">'
-                '<h1>校园小店工作台</h1><p>该订多少</p></div>')
+                f'<h1>{BRAND}</h1><p>校园小店备货工作台</p></div>')
         with card("账号登录", key="mis_login_form"):
             role = st.segmented_control("登录身份", ["店主", "店员"], default="店主",
                                         required=True, width="stretch")
             username = "boss" if role == "店主" else "clerk"
+            account_key, password_key = f"login_account_{username}", f"login_password_{username}"
             with st.form(f"login_{username}", border=False):
-                account = st.text_input("账号", value=username)
-                password = st.text_input("密码", type="password")
-                if st.form_submit_button("登录", type="primary", width="stretch"):
-                    with closing(connect()) as database:
-                        user = auth.check(database, account.strip(), password)
-                        if user:
-                            ensure_today(database)
-                    if user:
-                        st.session_state["user"] = user
-                        st.rerun()
+                st.text_input("账号", value=username, key=account_key)
+                st.text_input("密码", type="password", key=password_key)
+                st.form_submit_button("登录", type="primary", width="stretch",
+                                      on_click=authenticate, args=(account_key, password_key))
+                if st.session_state.pop("mis_login_failed", False):
                     st.error("账号或密码不正确。")
             st.caption("演示密码 123456")
     st.stop()
+
+
+def switch_account():
+    revision = data_version() + 1
+    order_day = st.session_state.get("order_selected_day")
+    st.session_state.clear()
+    st.session_state["mis_data_version"] = revision
+    if order_day is not None:
+        st.session_state["order_selected_day"] = order_day
 
 
 def guard():
     user = login()
     with st.container(key="mis_bar", horizontal=True, wrap=False, vertical_alignment="center", gap="small"):
         st.html(f'<div class="mis-brand"><img src="{art("brand.svg")}" alt="">'
-                '<strong>该订多少</strong></div>', width="content")
+                f'<strong>{BRAND}</strong></div>', width="content")
         with st.container(key="mis_nav", horizontal=True, wrap=False, vertical_alignment="center"):
             for title, label, path, slug, owner_only in PAGES:
                 if not owner_only or user["role"] == "owner":
@@ -225,11 +244,7 @@ def guard():
                         st.page_link(path, label=label, width="stretch")
         with st.popover(ROLE_CN[user["role"]], width="content"):
             st.caption(f'{user["username"]} · {ROLE_CN[user["role"]]}')
-            if st.button("切换账号", width="stretch"):
-                revision = data_version() + 1
-                st.session_state.clear()
-                st.session_state["mis_data_version"] = revision
-                st.rerun()
+            st.button("切换账号", width="stretch", on_click=switch_account)
             with st.expander("修改密码"):
                 with st.form("change_password"):
                     old = st.text_input("原密码", type="password")

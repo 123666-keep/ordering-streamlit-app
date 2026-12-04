@@ -17,7 +17,7 @@ ALIAS = {
     "name": ("品名", "名称", "商品名称", "name"),
     "category": ("分类", "品类", "类别", "category"),
     "spec": ("规格", "口味", "备注", "spec"),
-    "source": ("来源", "生产方式", "自制进货", "source"),
+    "source": ("来源", "生产方式", "自制外购", "自制进货", "source"),
     "cost": ("进价", "成本", "cost"),
     "price": ("售价", "单价", "价格", "price"),
     "salvage": ("临期价", "处理价", "残值", "salvage"),
@@ -101,7 +101,7 @@ def check(headers, rows, mapping):
                 raise ValueError("保质期只支持 1 至 7 天")
             source = _source(rec.get("source"), category)
             if source is None:
-                raise ValueError("来源只能写「自制」或「进货」")
+                raise ValueError("来源请填写「自制」或「外购」")
             ok.append({"sku_id": sku_id, "name": name, "category": category,
                        "spec": rec.get("spec") or "", "source": source,
                        "cost": cost, "price": price, "salvage": salvage,
@@ -176,7 +176,7 @@ def add_one(name, category, cost, price, shelf, spec="", source="",
 
     src = _source(source, category)
     if src is None:
-        raise ValueError("来源只能选「自制」或「进货」")
+        raise ValueError("来源只能选「自制」或「外购」")
 
     sku_id = next_sku_id(conn, category)
     barcode = (barcode or "").strip().upper()
@@ -244,11 +244,12 @@ def template_csv():
     if rows:
         for r in rows:
             w.writerow([r["sku_id"], r["name"], r["category"], r["spec"] or "",
-                        r["source"], f"{r['cost']:.2f}", f"{r['price']:.2f}",
+                        "外购" if r["source"] == "进货" else r["source"],
+                        f"{r['cost']:.2f}", f"{r['price']:.2f}",
                         f"{r['salvage']:.2f}", r["shelf_life_days"],
                         r["barcode"] or "", r["supplier"] or ""])
     else:
-        w.writerow(["日配01", "牛奶", "日配", "950ml", "进货", "3.50", "6.20",
+        w.writerow(["日配01", "牛奶", "日配", "950ml", "外购", "3.50", "6.20",
                     "1.20", "3", "SH101", "日配供应商"])
         w.writerow(["烘焙01", "吐司", "烘焙", "原味", "自制", "5.90", "11.80",
                     "2.40", "1", "SH201", ""])

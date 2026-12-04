@@ -3,7 +3,7 @@ import streamlit as st
 
 import ui
 
-st.set_page_config(page_title="该订多少 · 校园小店", page_icon="🧺", layout="wide",
+st.set_page_config(page_title=f"{ui.BRAND} · 校园小店", page_icon="🧺", layout="wide",
                    initial_sidebar_state="collapsed")
 navigation = st.navigation([
     st.Page(path, title=title, url_path=slug, default=slug == "order")

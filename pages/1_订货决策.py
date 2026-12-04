@@ -10,30 +10,107 @@ from core import api
 from core.metrics import biz_day
 from core.readiness import readiness
 
-ui.page("订货决策", "🧮")
+ui.page("备货决策", "🧮")
 user = ui.guard()
-owner = user["role"] == "owner"
 base = biz_day()
-target = (date.fromisoformat(base) + timedelta(days=1)).isoformat()
+next_business_day = date.fromisoformat(base) + timedelta(days=1)
+tomorrow = api.calendar_today() + timedelta(days=1)
+selected_day = max(next_business_day, st.session_state.get("order_selected_day") or next_business_day)
+target = selected_day.isoformat()
 
-ui.scene("订货决策", detail=f"计划到货日 · {target}", icon="order")
+def select_day(day):
+    st.session_state["order_selected_day"] = day
 
 
-@st.cache_data(ttl=600, max_entries=3, scope="session", show_spinner="正在测算订货量")
-def build_plan(day, revision, role):
+def target_date_input():
+    date_key = f"order_date_{target}"
+    day = st.date_input("备货日期", value=selected_day, min_value=next_business_day,
+                        max_value=max(tomorrow, next_business_day) + timedelta(days=90), key=date_key)
+    if day is not None and day != selected_day:
+        select_day(day)
+        st.rerun()
+    if tomorrow >= next_business_day and selected_day != tomorrow:
+        st.button("切到明日", on_click=select_day, args=(tomorrow,), width="stretch")
+
+
+def confirmed_items(products, decisions):
+    return [dict(row, qty=decisions[row["sku_id"]]["qty"]) for row in products
+            if decisions.get(row["sku_id"], {}).get("qty", 0) > 0]
+
+
+def show_confirmed_orders(confirmed, day):
+    purchase, production = st.tabs(["外购备货单", "自制备货单"])
+    with purchase:
+        suppliers = {}
+        for row in confirmed:
+            if row["source"] in ("进货", "外购"):
+                suppliers.setdefault(row["supplier"] or "未指定供货商", []).append(row)
+        for supplier, rows in sorted(suppliers.items()):
+            with st.expander(f"{supplier} · {len(rows)} 款 · {sum(row['qty'] for row in rows)} 件"):
+                data = pd.DataFrame([{"品名": row["name"], "数量": row["qty"], "规格": row["spec"] or "—",
+                                      "编号": row["sku_id"]} for row in rows])
+                ui.table(data)
+                st.download_button("导出外购备货单", data.to_csv(index=False).encode("utf-8-sig"),
+                                   f"外购备货单_{supplier}_{day}.csv", "text/csv", key=f"supplier_{supplier}")
+        if not suppliers:
+            st.caption("暂无已确认的外购备货。")
+    with production:
+        rows = [{"品名": row["name"], "产量": row["qty"], "规格": row["spec"] or "—", "编号": row["sku_id"]}
+                for row in confirmed if row["source"] == "自制"]
+        if rows:
+            data = pd.DataFrame(rows)
+            ui.table(data)
+            st.download_button("导出自制备货单", data.to_csv(index=False).encode("utf-8-sig"),
+                               f"自制备货单_{day}.csv", "text/csv")
+        else:
+            st.caption("暂无已确认的自制备货。")
+
+
+scene_detail = f"备货日 · {target}"
+if user["role"] != "owner":
+    condition = api.weather_condition(target)
+    if condition:
+        forecast = {"雨": "有雨", "雪": "有雪", "寒潮": "降温"}.get(condition, condition)
+        prefix = "次日" if selected_day in (next_business_day, tomorrow) else "当日"
+        scene_detail += f" · {prefix}{forecast}"
+    ui.scene("备货决策", detail=scene_detail, icon="order")
+    with ui.card("已确认备货单"):
+        with st.popover("查看备货日", width="content"):
+            target_date_input()
+        decisions = api.decisions(target, quantities_only=True)
+        confirmed = confirmed_items(api.sku_rows(user["role"]), decisions)
+        if confirmed:
+            total_qty = sum(row["qty"] for row in confirmed)
+            ui.facts([("确认合计", f"{total_qty:,} 件")], css_class="mis_summary")
+            show_confirmed_orders(confirmed, target)
+        else:
+            st.caption("该日暂无已确认备货单。")
+    st.stop()
+
+ui.scene("备货决策", detail=scene_detail, icon="order")
+
+
+@st.cache_data(ttl=600, max_entries=8, scope="session", show_spinner=False)
+def target_weather(day, revision):
+    return api.weather_for_day(day, fetch=True)
+
+
+@st.cache_data(ttl=600, max_entries=3, scope="session", show_spinner="正在测算备货量")
+def build_plan(day, revision, weather_day):
     plan = []
     for row in api.sku_rows("owner"):
         item = {**row, "source": "外购" if row["source"] == "进货" else row["source"],
                 "prediction": None, "tiers": [], "recommendation": round(float(row["mu"] or 0)),
-                "basis": "按档案均量"}
+                "basis": "按档案均量", "weather": api.weather_adjustment(weather_day)}
         cold = api.cold_start_qty(row["sku_id"])
         if cold:
             item.update(recommendation=int(cold["qty"]),
                         basis=f"新品参考 · 同类日销量中位数 {cold['median']:.0f} 件")
         else:
             try:
-                item["prediction"] = api.predict(row["sku_id"], day)
-                advice = api.suggest(row["sku_id"], day)
+                advice = api.suggest(row["sku_id"], day, weather_day=weather_day)
+                item["prediction"] = advice["prediction"]
+                item["weather"] = advice["weather"]
                 item["tiers"] = advice["tiers"]
                 if advice.get("optimum"):
                     item.update(recommendation=int(round(advice["optimum"]["qty"])), basis="报童模型建议")
@@ -41,14 +118,47 @@ def build_plan(day, revision, role):
                     item.update(recommendation=int(item["tiers"][1]["qty"]), basis="取中档")
             except ValueError:
                 pass
-        if role != "owner":
-            for field in ("cost", "salvage", "mu"):
-                item.pop(field, None)
         plan.append(item)
     return plan
 
 
-plan = build_plan(target, ui.data_version(), user["role"])
+weather_day = target_weather(target, ui.data_version())
+plan = build_plan(target, ui.data_version(), weather_day)
+
+status = {
+    "manual": "人工设定", "forecast": "自动预报", "off": "未设天气",
+    "location": "待配置门店位置", "out_of_range": "超出预报日期",
+    "unavailable": "预报暂不可用", "pending": "等待预报",
+}[weather_day["status"]]
+description = [weather_day["condition"] or status]
+if weather_day["temp_high"] is not None and weather_day["temp_low"] is not None:
+    low, high = weather_day["temp_low"], weather_day["temp_high"]
+    description.append(f"{high:g} °C" if low == high else f"{low:g}–{high:g} °C")
+context = [weather_day["city"], status if weather_day["condition"] else ""]
+factor_rows = sorted({(row["category"], row["weather"]["factor"]) for row in plan
+                      if row["weather"]["factor"] != 1.0})
+with st.container(key="mis_weather_panel", border=True):
+    st.html(f'<div class="mis-weather-lead"><h2>目标日天气</h2>'
+            f'<strong>{escape(" · ".join(description))}</strong>'
+            f'<small>{escape(" · ".join(filter(None, context)))}</small></div>')
+    ui.facts([(category, f"×{factor:.2f}") for category, factor in factor_rows]
+             or [("需求系数", "×1.00")], css_class="mis_weather_factors")
+    with st.popover("日期与天气", width="content"):
+        target_date_input()
+        manual = weather_day["condition"] if weather_day["source"] == "manual" else None
+        default_option = "跟随系统设置"
+        options = [default_option, *api.WEATHER_CONDITIONS]
+        with st.form(f"order_weather_{target}_{manual}", border=False):
+            choice = st.selectbox("目标日天气", options, index=options.index(manual or default_option))
+            condition = None if choice == default_option else choice
+            if st.form_submit_button("应用天气", type="primary", width="stretch") and condition != manual:
+                api.set_manual_weather(target, condition)
+                ui.refresh_data()
+                st.rerun()
+        if weather_day["status"] == "unavailable" and st.button("重试预报", width="stretch"):
+            ui.refresh_data()
+            st.rerun()
+
 if not plan:
     st.info("在设置中建立商品档案，即可开始备货。")
     st.stop()
@@ -56,18 +166,12 @@ if not plan:
 by_id = {row["sku_id"]: row for row in plan}
 done = api.decisions(target)
 confirmed_count = sum(entry["qty"] > 0 for sku, entry in done.items() if sku in by_id)
-summary = [
+ui.kpis([
     ("在售商品", f"{len(plan)} 款", "", ""),
-    ("建议订货", f"{sum(row['recommendation'] for row in plan):,} 件", "", ""),
-]
-if owner:
-    summary.append(("建议进货成本", ui.money(sum(row["recommendation"] * row["cost"] for row in plan)),
-                    "", "sage"))
-else:
-    summary.append(("已确认件数", f"{sum(entry['qty'] for sku, entry in done.items() if sku in by_id):,} 件",
-                    "", "sage"))
-summary.append(("已确认", f"{confirmed_count} / {len(plan)} 款", "", ""))
-ui.kpis(summary)
+    ("建议备货", f"{sum(row['recommendation'] for row in plan):,} 件", "", ""),
+    ("建议备货成本", ui.money(sum(row["recommendation"] * row["cost"] for row in plan)), "", "sage"),
+    ("已确认", f"{confirmed_count} / {len(plan)} 款", "", ""),
+])
 
 ready = readiness()
 issues = api.data_issues()
@@ -82,19 +186,19 @@ if issues or ready["mode"] != "full":
 if last_confirmation := st.session_state.pop("order_confirmation", None):
     st.success(last_confirmation)
 
-if st.session_state.get("order_day") != target:
-    st.session_state.update(order_day=target, order_draft={}, order_qty_versions={})
-draft = st.session_state["order_draft"] if owner else {}
+drafts = st.session_state.setdefault("order_drafts", {})
+draft = drafts.setdefault(target, {})
+versions = st.session_state.setdefault("order_qty_versions", {})
 
 
-def edit_qty(sku_id, widget_key):
-    st.session_state["order_draft"][sku_id] = st.session_state[widget_key] or 0
+def edit_qty(day, sku_id, widget_key):
+    st.session_state["order_drafts"][day][sku_id] = st.session_state[widget_key] or 0
 
 
-def choose_tier(sku_id, value):
-    st.session_state["order_draft"][sku_id] = min(999, value)
+def choose_tier(day, sku_id, value):
+    st.session_state["order_drafts"][day][sku_id] = min(999, value)
     versions = st.session_state["order_qty_versions"]
-    versions[sku_id] = versions.get(sku_id, 0) + 1
+    versions[day, sku_id] = versions.get((day, sku_id), 0) + 1
 
 
 def saved_quantity(row):
@@ -123,53 +227,42 @@ with work, ui.card("备货工作单"):
             ui.product(row, f"{row['category']} · {row['source']}" + (f" · {row['spec']}" if row["spec"] else ""))
             ui.facts([
                 ("预测需求", f"{prediction['value']} 件" if prediction else "—"),
-                ("建议订货", f"{row['recommendation']} 件"),
+                ("建议备货", f"{row['recommendation']} 件"),
             ], css_class="mis_order_facts")
-            if owner:
-                version = st.session_state["order_qty_versions"].get(sku_id, 0)
-                widget_key = f"order_qty_{target}_{sku_id}_{version}"
-                st.number_input("实订量", min_value=0, max_value=999, step=1, key=widget_key,
-                                value=min(999, draft.get(sku_id, saved_quantity(row))),
-                                on_change=edit_qty, args=(sku_id, widget_key))
-            else:
-                actual = done.get(sku_id)
-                ui.facts([("实订量", f"{actual['qty']} 件" if actual else "待确认")])
+            version = versions.get((target, sku_id), 0)
+            widget_key = f"order_qty_{target}_{sku_id}_{version}_{saved_quantity(row)}"
+            st.number_input("备货量", min_value=0, max_value=999, step=1, key=widget_key,
+                            value=min(999, draft.get(sku_id, saved_quantity(row))),
+                            on_change=edit_qty, args=(target, sku_id, widget_key))
     if not filtered:
         st.caption("没有匹配的商品。")
 
 with sidebar:
     with ui.card("备货汇总"):
-        if owner:
-            quantities = {sku_id: min(999, draft.get(sku_id, saved_quantity(row))) for sku_id, row in by_id.items()}
-        else:
-            quantities = {sku_id: entry["qty"] for sku_id, entry in done.items() if sku_id in by_id}
+        quantities = {sku_id: min(999, draft.get(sku_id, saved_quantity(row))) for sku_id, row in by_id.items()}
         positive = {sku_id: qty for sku_id, qty in quantities.items() if qty > 0}
         suppliers = {by_id[key]["supplier"] or "未指定" for key in positive if by_id[key]["source"] == "外购"}
         total_qty = sum(positive.values())
-        fields = [("实订合计" if owner else "确认合计", f"{sum(positive.values()):,} 件"),
-                  ("供货商", f"{len(suppliers)} 家")]
-        if owner:
-            total_cost = ui.money(sum(qty * by_id[key]["cost"] for key, qty in positive.items()))
-            fields.append(("预计金额", total_cost))
-        ui.facts(fields, css_class="mis_summary")
-        if owner:
-            updates = {sku_id: qty for sku_id, qty in quantities.items()
-                       if done.get(sku_id, {}).get("qty", 0) != qty}
-            with st.container(key="mis_order_action"):
-                if updates and not blocking:
-                    ui.action_total(f"实订合计 · {total_qty:,} 件", total_cost, active=True)
-                confirm = st.button("确认订货", type="primary", width="stretch", disabled=blocking or not updates)
-            if confirm:
-                try:
-                    api.confirm_order_plan(updates, target, user["username"])
-                except (ValueError, KeyError) as error:
-                    st.error(str(error))
-                else:
-                    st.session_state["order_confirmation"] = f"已确认 {len(positive)} 款 · {total_qty:,} 件"
-                    st.session_state["order_draft"] = {}
-                    st.rerun()
-            if blocking:
-                st.caption("请先处理数据异常。")
+        total_cost = ui.money(sum(qty * by_id[key]["cost"] for key, qty in positive.items()))
+        ui.facts([("备货合计", f"{total_qty:,} 件"), ("供货商", f"{len(suppliers)} 家"),
+                  ("预计金额", total_cost)], css_class="mis_summary")
+        updates = {sku_id: qty for sku_id, qty in quantities.items()
+                   if done.get(sku_id, {}).get("qty", 0) != qty}
+        with st.container(key="mis_order_action"):
+            if updates and not blocking:
+                ui.action_total(f"备货合计 · {total_qty:,} 件", total_cost, active=True)
+            confirm = st.button("确认备货", type="primary", width="stretch", disabled=blocking or not updates)
+        if confirm:
+            try:
+                api.confirm_order_plan(updates, target, user["username"], plan=by_id)
+            except (ValueError, KeyError) as error:
+                st.error(str(error))
+            else:
+                st.session_state["order_confirmation"] = f"已确认 {len(positive)} 款 · {total_qty:,} 件"
+                drafts.pop(target, None)
+                st.rerun()
+        if blocking:
+            st.caption("请先处理数据异常。")
 
     with st.expander("单品预测依据"):
         selected = st.selectbox("选择商品", list(by_id), index=list(by_id).index(
@@ -182,42 +275,20 @@ with sidebar:
             ui.facts([("需求预测", f"{prediction['value']} 件"),
                       ("预测区间", f"{prediction['lo']}–{prediction['hi']} 件"),
                       ("区间目标", ui.pct(prediction["level"]))])
+        adjustment = item["weather"]
+        if adjustment["condition"]:
+            if adjustment["factor"] != 1.0:
+                ui.facts([("基准需求", f"{prediction['base_value']} 件"),
+                          ("天气系数", f"{adjustment['condition']} ×{adjustment['factor']:.2f}")])
+            else:
+                st.caption(f"{adjustment['condition']} · {adjustment['explanation']}")
         if item["tiers"]:
             st.html('<h3 class="mis-tier-heading">三档备货</h3>')
             with st.container(key="mis_tier_options"):
                 for tier in item["tiers"]:
                     label = f"{tier['name']} · {tier['qty']} 件"
-                    if owner:
-                        st.button(label, key=f"tier_{tier['key']}", width="stretch",
-                                  help="填入实订量", on_click=choose_tier, args=(selected, tier["qty"]))
-                    else:
-                        st.html(f'<div class="mis-tier-choice">{escape(label)}</div>')
+                    st.button(label, key=f"tier_{tier['key']}", width="stretch",
+                              help="填入备货量", on_click=choose_tier, args=(target, selected, tier["qty"]))
 
-with sidebar, ui.card("已确认订货单"):
-    confirmed = [dict(row, qty=done[row["sku_id"]]["qty"]) for row in plan
-                 if done.get(row["sku_id"], {}).get("qty", 0) > 0]
-    purchase, production = st.tabs(["外购采购单", "自制生产计划"])
-    with purchase:
-        suppliers = {}
-        for row in confirmed:
-            if row["source"] == "外购":
-                suppliers.setdefault(row["supplier"] or "未指定供货商", []).append(row)
-        for supplier, rows in sorted(suppliers.items()):
-            with st.expander(f"{supplier} · {len(rows)} 款 · {sum(row['qty'] for row in rows)} 件"):
-                data = pd.DataFrame([{"品名": row["name"], "数量": row["qty"], "规格": row["spec"] or "—",
-                                      "编号": row["sku_id"]} for row in rows])
-                ui.table(data)
-                st.download_button("导出采购单", data.to_csv(index=False).encode("utf-8-sig"),
-                                   f"采购单_{supplier}_{target}.csv", "text/csv", key=f"supplier_{supplier}")
-        if not suppliers:
-            st.caption("暂无已确认的外购订单。")
-    with production:
-        rows = [{"品名": row["name"], "产量": row["qty"], "规格": row["spec"] or "—", "编号": row["sku_id"]}
-                for row in confirmed if row["source"] == "自制"]
-        if rows:
-            data = pd.DataFrame(rows)
-            ui.table(data)
-            st.download_button("导出生产计划", data.to_csv(index=False).encode("utf-8-sig"),
-                               f"生产计划_{target}.csv", "text/csv")
-        else:
-            st.caption("暂无已确认的自制计划。")
+with sidebar, ui.card("已确认备货单"):
+    show_confirmed_orders(confirmed_items(plan, done), target)

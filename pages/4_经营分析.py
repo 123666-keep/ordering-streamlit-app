@@ -95,10 +95,10 @@ with st.container(key="mis_analytics_grid"):
                     ui.table([{"商品": row["name"], "询价件数": row["qty"], "对应金额": ui.money(row["amount"]),
                                "品类": row["category"]} for row in inquiries])
 
-    with ui.card("订货代价回放", detail=f"近 {days} 天", key="mis_replay"):
+    with ui.card("备货代价回放", detail=f"近 {days} 天", key="mis_replay"):
         replay = evaluation(days, ui.data_version())
         if replay["days"]:
-            ui.facts([("按实际订货", ui.money(replay["money_actual"])),
+            ui.facts([("按实际备货", ui.money(replay["money_actual"])),
                       ("按模型建议", ui.money(replay["money_model"])),
                       ("估算差额", ui.money(replay["money_saved"]))], css_class="mis_replay_facts")
         with st.expander("预测误差与归因"):

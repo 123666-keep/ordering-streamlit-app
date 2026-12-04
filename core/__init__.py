@@ -7,6 +7,8 @@ import tempfile
 from pathlib import Path
 import sqlite3
 
+from . import weather
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _SOURCE_DB = DATA_DIR / "seed.db"      # 随仓库分发的只读种子
 _LOCAL_DB = DATA_DIR / "shop.db"       # 本地可写库，不进版本管理
@@ -85,6 +87,7 @@ def _ensure_tables(conn):
     )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_lost_sku_day ON lost_sale(sku_id, day)")
+    weather.ensure_tables(conn)
 
 
 def connect(path=None):

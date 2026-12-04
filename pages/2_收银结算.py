@@ -173,7 +173,7 @@ if receipt := st.session_state.get("pos_receipt"):
             f"{item['name']} {item['spec']} · {item['qty']} × {item['unit']:.2f} = {item['sub']:.2f}"
             for item in receipt["items"]
         )
-        slip = (f"该订多少 · {receipt['no']}\n{receipt['at']} · {receipt['pay']}\n\n{body}\n\n"
+        slip = (f"{ui.BRAND} · {receipt['no']}\n{receipt['at']} · {receipt['pay']}\n\n{body}\n\n"
                 f"合计 {ui.money(receipt['total'])} · 实收 {ui.money(receipt['cash'])} · "
                 f"找零 {ui.money(max(0.0, receipt['cash'] - receipt['total']))}")
         st.text(slip)

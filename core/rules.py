@@ -132,14 +132,14 @@ def today_tasks(day: str | None = None, limit: int = 3) -> list[dict]:
             tasks.append(dict(
                 sku_id=sid, name=s["name"], type="soldout_streak",
                 title=f"连续 {streak} 天售罄",
-                detail="基准值偏低，建议上调订货量",
+                detail="基准值偏低，建议上调备货量",
                 severity="warn", weight=0.5 + streak * 0.1))
 
         if waste >= 0.10:
             tasks.append(dict(
                 sku_id=sid, name=s["name"], type="waste_repeat",
                 title=f"近 7 天报损率 {waste:.0%}",
-                detail="基准值偏高，建议下调订货量",
+                detail="基准值偏高，建议下调备货量",
                 severity="warn", weight=waste))
 
     tasks.sort(key=lambda t: -t["weight"])

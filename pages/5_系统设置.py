@@ -38,8 +38,10 @@ def list_block():
         for row in ui.pager(matches, "catalog", size=8):
             with st.container(key=f"mis_catalog_row_{row['sku_id']}"):
                 ui.product(row, " · ".join(filter(None, (row["barcode"] or row["sku_id"], row["spec"], row["category"]))))
-                ui.facts([("售价", ui.money(row["price"])),
-                          ("保质期", f"{row['shelf_life_days']} 天")])
+                facts = [("保质期", f"{row['shelf_life_days']} 天")]
+                if owner:
+                    facts.insert(0, ("售价", ui.money(row["price"])))
+                ui.facts(facts)
 
     if not owner:
         return
@@ -144,7 +146,8 @@ def catalog_block():
                           for b in checked["bad"][:50]], width="stretch", hide_index=True)
     if checked["ok"]:
         st.dataframe([{"编号": r["sku_id"], "品名": r["name"], "品类": r["category"],
-                       "来源": r["source"], "进价": r["cost"], "售价": r["price"],
+                       "来源": "外购" if r["source"] == "进货" else r["source"],
+                       "进价": r["cost"], "售价": r["price"],
                        "临期价": r["salvage"], "保质期": r["shelf"],
                        "供货商": r["supplier"] or "—"} for r in checked["ok"][:30]],
                      width="stretch", hide_index=True)
@@ -240,16 +243,68 @@ def account_block():
                 st.error(str(e))
 
 
+def weather_block():
+    config = api.weather_settings()
+    with st.form("weather_location", border=False):
+        city = st.text_input("门店城市", value=config["city"], placeholder="例如 杭州")
+        with st.container(key="mis_weather_coords"):
+            latitude = st.number_input("纬度", min_value=-90.0, max_value=90.0,
+                                       value=config["latitude"], step=0.0001, format="%.4f",
+                                       placeholder="例如 30.2741")
+            longitude = st.number_input("经度", min_value=-180.0, max_value=180.0,
+                                        value=config["longitude"], step=0.0001, format="%.4f",
+                                        placeholder="例如 120.1551")
+        automatic = st.toggle("自动获取天气预报", value=config["automatic"])
+        if st.form_submit_button("保存天气设置", type="primary"):
+            try:
+                api.save_weather_settings(city, latitude, longitude, automatic)
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.session_state["settings_notice"] = "门店天气设置已保存。"
+                ui.refresh_data()
+                st.rerun()
+    st.caption("天气预报由 [Open-Meteo](https://open-meteo.com/) 提供。")
+
+    categories = sorted({row["category"] for row in rows})
+    if not categories:
+        return
+    with st.expander("品类天气系数"):
+        st.caption(f"系数为经验规则。单品累计 {api.WEATHER_HISTORY_DAYS} 个销售日、"
+                   "其中至少 3 天与目标日同星期，才启用天气修正。")
+        category = st.selectbox("品类", categories, key="weather_settings_category")
+        defaults = api.weather_factors(category, config)
+        revision = ui.data_version()
+        lower, upper = api.WEATHER_FACTOR_RANGE
+        with st.form(f"weather_factors_{category}_{revision}", border=False):
+            with st.container(key="mis_weather_rule_fields"):
+                factors = {
+                    condition: st.number_input(condition, lower, upper, defaults[condition],
+                                               0.01, format="%.2f")
+                    for condition in api.WEATHER_CONDITIONS
+                }
+            with st.container(horizontal=True, gap="small"):
+                save = st.form_submit_button("保存系数", type="primary")
+                reset = st.form_submit_button("恢复默认", disabled=category not in config["overrides"])
+            if save or reset:
+                api.save_weather_factors(category, factors if save else None)
+                st.session_state["settings_notice"] = f"{category}天气系数已{'保存' if save else '恢复默认'}。"
+                ui.refresh_data()
+                st.rerun()
+
+
 if not owner:
     list_block()
 else:
-    products_tab, import_tab, sales_tab, account_tab = st.tabs(
-        ["商品清单", "批量导入", "历史流水", "账号"], key="settings_tabs")
+    products_tab, import_tab, sales_tab, weather_tab, account_tab = st.tabs(
+        ["商品清单", "批量导入", "历史流水", "天气", "账号"], key="settings_tabs")
     with products_tab:
         list_block()
     with import_tab, ui.card("批量导入商品"):
         catalog_block()
     with sales_tab, ui.card("导入历史流水"):
         sale_block()
+    with weather_tab, ui.card("门店天气", key="mis_settings_weather"):
+        weather_block()
     with account_tab, ui.card("账号管理"):
         account_block()
