@@ -38,8 +38,12 @@ def art(path):
     return "data:image/svg+xml;base64," + base64.b64encode(source.read_bytes()).decode("ascii")
 
 
-@lru_cache(maxsize=1)
 def style():
+    return cached_style((ROOT / "ui.css").stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=1)
+def cached_style(css_revision):
     assets = [f'--wood-grain:url("{art("wood-grain.svg")}");']
     for title, label, path, slug, owner_only in PAGES:
         assets.append(f'--nav-{slug}:url("{art(f"navigation/{slug}.svg")}");')
