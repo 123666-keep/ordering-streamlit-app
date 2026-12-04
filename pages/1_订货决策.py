@@ -5,13 +5,13 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-import ui
+import shop_ui
 from core import api
 from core.metrics import biz_day
 from core.readiness import readiness
 
-ui.page("备货决策", "🧮")
-user = ui.guard()
+shop_ui.page("备货决策", "🧮")
+user = shop_ui.guard()
 base = biz_day()
 next_business_day = date.fromisoformat(base) + timedelta(days=1)
 tomorrow = api.calendar_today() + timedelta(days=1)
@@ -49,7 +49,7 @@ def show_confirmed_orders(confirmed, day):
             with st.expander(f"{supplier} · {len(rows)} 款 · {sum(row['qty'] for row in rows)} 件"):
                 data = pd.DataFrame([{"品名": row["name"], "数量": row["qty"], "规格": row["spec"] or "—",
                                       "编号": row["sku_id"]} for row in rows])
-                ui.table(data)
+                shop_ui.table(data)
                 st.download_button("导出外购备货单", data.to_csv(index=False).encode("utf-8-sig"),
                                    f"外购备货单_{supplier}_{day}.csv", "text/csv", key=f"supplier_{supplier}")
         if not suppliers:
@@ -59,7 +59,7 @@ def show_confirmed_orders(confirmed, day):
                 for row in confirmed if row["source"] == "自制"]
         if rows:
             data = pd.DataFrame(rows)
-            ui.table(data)
+            shop_ui.table(data)
             st.download_button("导出自制备货单", data.to_csv(index=False).encode("utf-8-sig"),
                                f"自制备货单_{day}.csv", "text/csv")
         else:
@@ -73,21 +73,21 @@ if user["role"] != "owner":
         forecast = {"雨": "有雨", "雪": "有雪", "寒潮": "降温"}.get(condition, condition)
         prefix = "次日" if selected_day in (next_business_day, tomorrow) else "当日"
         scene_detail += f" · {prefix}{forecast}"
-    ui.scene("备货决策", detail=scene_detail, icon="order")
-    with ui.card("已确认备货单"):
+    shop_ui.scene("备货决策", detail=scene_detail, icon="order")
+    with shop_ui.card("已确认备货单"):
         with st.popover("查看备货日", width="content"):
             target_date_input()
         decisions = api.decisions(target, quantities_only=True)
         confirmed = confirmed_items(api.sku_rows(user["role"]), decisions)
         if confirmed:
             total_qty = sum(row["qty"] for row in confirmed)
-            ui.facts([("确认合计", f"{total_qty:,} 件")], css_class="mis_summary")
+            shop_ui.facts([("确认合计", f"{total_qty:,} 件")], css_class="mis_summary")
             show_confirmed_orders(confirmed, target)
         else:
             st.caption("该日暂无已确认备货单。")
     st.stop()
 
-ui.scene("备货决策", detail=scene_detail, icon="order")
+shop_ui.scene("备货决策", detail=scene_detail, icon="order")
 
 
 @st.cache_data(ttl=600, max_entries=8, scope="session", show_spinner=False)
@@ -122,8 +122,8 @@ def build_plan(day, revision, weather_day):
     return plan
 
 
-weather_day = target_weather(target, ui.data_version())
-plan = build_plan(target, ui.data_version(), weather_day)
+weather_day = target_weather(target, shop_ui.data_version())
+plan = build_plan(target, shop_ui.data_version(), weather_day)
 
 status = {
     "manual": "人工设定", "forecast": "自动预报", "off": "未设天气",
@@ -141,7 +141,7 @@ with st.container(key="mis_weather_panel", border=True):
     st.html(f'<div class="mis-weather-lead"><h2>目标日天气</h2>'
             f'<strong>{escape(" · ".join(description))}</strong>'
             f'<small>{escape(" · ".join(filter(None, context)))}</small></div>')
-    ui.facts([(category, f"×{factor:.2f}") for category, factor in factor_rows]
+    shop_ui.facts([(category, f"×{factor:.2f}") for category, factor in factor_rows]
              or [("需求系数", "×1.00")], css_class="mis_weather_factors")
     with st.popover("日期与天气", width="content"):
         target_date_input()
@@ -153,10 +153,10 @@ with st.container(key="mis_weather_panel", border=True):
             condition = None if choice == default_option else choice
             if st.form_submit_button("应用天气", type="primary", width="stretch") and condition != manual:
                 api.set_manual_weather(target, condition)
-                ui.refresh_data()
+                shop_ui.refresh_data()
                 st.rerun()
         if weather_day["status"] == "unavailable" and st.button("重试预报", width="stretch"):
-            ui.refresh_data()
+            shop_ui.refresh_data()
             st.rerun()
 
 if not plan:
@@ -166,10 +166,10 @@ if not plan:
 by_id = {row["sku_id"]: row for row in plan}
 done = api.decisions(target)
 confirmed_count = sum(entry["qty"] > 0 for sku, entry in done.items() if sku in by_id)
-ui.kpis([
+shop_ui.kpis([
     ("在售商品", f"{len(plan)} 款", "", ""),
     ("建议备货", f"{sum(row['recommendation'] for row in plan):,} 件", "", ""),
-    ("建议备货成本", ui.money(sum(row["recommendation"] * row["cost"] for row in plan)), "", "sage"),
+    ("建议备货成本", shop_ui.money(sum(row["recommendation"] * row["cost"] for row in plan)), "", "sage"),
     ("已确认", f"{confirmed_count} / {len(plan)} 款", "", ""),
 ])
 
@@ -209,7 +209,7 @@ with st.container(key="mis_order_workspace"):
     work = st.container()
     sidebar = st.container()
 
-with work, ui.card("备货工作单"):
+with work, shop_ui.card("备货工作单"):
     with st.container(key="mis_filter_pair"):
         category = st.selectbox("品类", ["全部", *sorted({row["category"] for row in plan})], key="order_category")
         search = st.text_input("查找商品", placeholder="品名、编号或短码", key="order_search").strip().casefold()
@@ -220,12 +220,12 @@ with work, ui.card("备货工作单"):
     ]
     if st.session_state.get("order_filter") != (category, search):
         st.session_state.update(order_filter=(category, search), order_page=1)
-    for row in ui.pager(filtered, "order"):
+    for row in shop_ui.pager(filtered, "order"):
         sku_id = row["sku_id"]
         prediction = row["prediction"]
         with st.container(key=f"mis_order_row_{sku_id}"):
-            ui.product(row, f"{row['category']} · {row['source']}" + (f" · {row['spec']}" if row["spec"] else ""))
-            ui.facts([
+            shop_ui.product(row, f"{row['category']} · {row['source']}" + (f" · {row['spec']}" if row["spec"] else ""))
+            shop_ui.facts([
                 ("预测需求", f"{prediction['value']} 件" if prediction else "—"),
                 ("建议备货", f"{row['recommendation']} 件"),
             ], css_class="mis_order_facts")
@@ -238,19 +238,19 @@ with work, ui.card("备货工作单"):
         st.caption("没有匹配的商品。")
 
 with sidebar:
-    with ui.card("备货汇总"):
+    with shop_ui.card("备货汇总"):
         quantities = {sku_id: min(999, draft.get(sku_id, saved_quantity(row))) for sku_id, row in by_id.items()}
         positive = {sku_id: qty for sku_id, qty in quantities.items() if qty > 0}
         suppliers = {by_id[key]["supplier"] or "未指定" for key in positive if by_id[key]["source"] == "外购"}
         total_qty = sum(positive.values())
-        total_cost = ui.money(sum(qty * by_id[key]["cost"] for key, qty in positive.items()))
-        ui.facts([("备货合计", f"{total_qty:,} 件"), ("供货商", f"{len(suppliers)} 家"),
+        total_cost = shop_ui.money(sum(qty * by_id[key]["cost"] for key, qty in positive.items()))
+        shop_ui.facts([("备货合计", f"{total_qty:,} 件"), ("供货商", f"{len(suppliers)} 家"),
                   ("预计金额", total_cost)], css_class="mis_summary")
         updates = {sku_id: qty for sku_id, qty in quantities.items()
                    if done.get(sku_id, {}).get("qty", 0) != qty}
         with st.container(key="mis_order_action"):
             if updates and not blocking:
-                ui.action_total(f"备货合计 · {total_qty:,} 件", total_cost, active=True)
+                shop_ui.action_total(f"备货合计 · {total_qty:,} 件", total_cost, active=True)
             confirm = st.button("确认备货", type="primary", width="stretch", disabled=blocking or not updates)
         if confirm:
             try:
@@ -269,16 +269,16 @@ with sidebar:
             next((row["sku_id"] for row in plan if row["name"] == "牛角包"), plan[0]["sku_id"])),
             format_func=lambda sku_id: f"{by_id[sku_id]['name']} · {sku_id}", key="order_detail")
         item = by_id[selected]
-        ui.product(item, item["basis"])
+        shop_ui.product(item, item["basis"])
         prediction = item["prediction"]
         if prediction:
-            ui.facts([("需求预测", f"{prediction['value']} 件"),
+            shop_ui.facts([("需求预测", f"{prediction['value']} 件"),
                       ("预测区间", f"{prediction['lo']}–{prediction['hi']} 件"),
-                      ("区间目标", ui.pct(prediction["level"]))])
+                      ("区间目标", shop_ui.pct(prediction["level"]))])
         adjustment = item["weather"]
         if adjustment["condition"]:
             if adjustment["factor"] != 1.0:
-                ui.facts([("基准需求", f"{prediction['base_value']} 件"),
+                shop_ui.facts([("基准需求", f"{prediction['base_value']} 件"),
                           ("天气系数", f"{adjustment['condition']} ×{adjustment['factor']:.2f}")])
             else:
                 st.caption(f"{adjustment['condition']} · {adjustment['explanation']}")
@@ -290,5 +290,5 @@ with sidebar:
                     st.button(label, key=f"tier_{tier['key']}", width="stretch",
                               help="填入备货量", on_click=choose_tier, args=(target, selected, tier["qty"]))
 
-with sidebar, ui.card("已确认备货单"):
+with sidebar, shop_ui.card("已确认备货单"):
     show_confirmed_orders(confirmed_items(plan, done), target)
