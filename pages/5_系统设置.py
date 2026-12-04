@@ -3,16 +3,16 @@
 import datetime
 import streamlit as st
 
-import ui
+import shop_ui
 from core import api, metrics
 
-ui.page("系统设置", "⚙️")
-user = ui.guard()
+shop_ui.page("系统设置", "⚙️")
+user = shop_ui.guard()
 owner = user["role"] == "owner"
 
 SRC_DB = {"自制": "自制", "外购": "进货"}
 
-ui.scene("系统设置", icon="settings")
+shop_ui.scene("系统设置", icon="settings")
 if notice := st.session_state.pop("settings_notice", None):
     st.success(notice)
 rows = api.sku_rows(user["role"])
@@ -24,7 +24,7 @@ def list_block():
         catalog = st.container()
         edit = st.container()
 
-    with catalog, ui.card("商品档案"):
+    with catalog, shop_ui.card("商品档案"):
         with st.container(key="mis_catalog_controls"):
             search = st.text_input("搜索商品", placeholder="例如 牛角包 或 SH202").strip().casefold()
             matches = [row for row in rows if any(search in str(row.get(field) or "").casefold()
@@ -35,13 +35,13 @@ def list_block():
             st.session_state.update(catalog_search=search, catalog_page=1)
         if not matches:
             st.caption("没有匹配的商品。")
-        for row in ui.pager(matches, "catalog", size=8):
+        for row in shop_ui.pager(matches, "catalog", size=8):
             with st.container(key=f"mis_catalog_row_{row['sku_id']}"):
-                ui.product(row, " · ".join(filter(None, (row["barcode"] or row["sku_id"], row["spec"], row["category"]))))
+                shop_ui.product(row, " · ".join(filter(None, (row["barcode"] or row["sku_id"], row["spec"], row["category"]))))
                 facts = [("保质期", f"{row['shelf_life_days']} 天")]
                 if owner:
-                    facts.insert(0, ("售价", ui.money(row["price"])))
-                ui.facts(facts)
+                    facts.insert(0, ("售价", shop_ui.money(row["price"])))
+                shop_ui.facts(facts)
 
     if not owner:
         return
@@ -49,7 +49,7 @@ def list_block():
     with edit:
         if matches:
             choices = {row["sku_id"]: row for row in matches}
-            with ui.card("编辑商品", key="mis_edit_product"):
+            with shop_ui.card("编辑商品", key="mis_edit_product"):
                 sku_id = st.selectbox("选择要编辑的商品", list(choices),
                                       format_func=lambda key: f"{choices[key]['name']} · {key}", key="edit_sku")
                 current = choices[sku_id]
@@ -71,7 +71,7 @@ def list_block():
                             st.error(str(error))
                         else:
                             st.session_state["settings_notice"] = f"{current['name']}已保存。"
-                            ui.refresh_data()
+                            shop_ui.refresh_data()
                             st.rerun()
         with st.expander("新增一款", expanded=not rows):
             add_block()
@@ -110,7 +110,7 @@ def add_block():
         st.error(str(e))
         return
     st.session_state["settings_notice"] = f"已新增 {name} · 编号 {res['sku_id']} · 条码 {res['barcode']}"
-    ui.refresh_data()
+    shop_ui.refresh_data()
     st.rerun()
 
 
@@ -154,7 +154,7 @@ def catalog_block():
     if st.button("写入商品清单", type="primary", disabled=not checked["ok"]):
         res = api.catalog_commit(checked["ok"])
         st.session_state["settings_notice"] = f"新增 {res['created']} 款 · 更新 {res['updated']} 款"
-        ui.refresh_data()
+        shop_ui.refresh_data()
         st.rerun()
 
 
@@ -204,7 +204,7 @@ def sale_block():
     if st.button("写入销售流水", type="primary", disabled=not checked["ok"]):
         rr = (rng[0].isoformat(), rng[1].isoformat()) if replace and rng and len(rng) == 2 else None
         done = api.import_commit(checked["ok"], rr)
-        ui.refresh_data()
+        shop_ui.refresh_data()
         st.success(f"已写入 {done['rows']} 行 / {done['units']:,} 件，"
                    f"{len(done['days'])} 天、{done['skus']} 款")
 
@@ -262,7 +262,7 @@ def weather_block():
                 st.error(str(error))
             else:
                 st.session_state["settings_notice"] = "门店天气设置已保存。"
-                ui.refresh_data()
+                shop_ui.refresh_data()
                 st.rerun()
     st.caption("天气预报由 [Open-Meteo](https://open-meteo.com/) 提供。")
 
@@ -274,7 +274,7 @@ def weather_block():
                    "其中至少 3 天与目标日同星期，才启用天气修正。")
         category = st.selectbox("品类", categories, key="weather_settings_category")
         defaults = api.weather_factors(category, config)
-        revision = ui.data_version()
+        revision = shop_ui.data_version()
         lower, upper = api.WEATHER_FACTOR_RANGE
         with st.form(f"weather_factors_{category}_{revision}", border=False):
             with st.container(key="mis_weather_rule_fields"):
@@ -289,7 +289,7 @@ def weather_block():
             if save or reset:
                 api.save_weather_factors(category, factors if save else None)
                 st.session_state["settings_notice"] = f"{category}天气系数已{'保存' if save else '恢复默认'}。"
-                ui.refresh_data()
+                shop_ui.refresh_data()
                 st.rerun()
 
 
@@ -300,11 +300,11 @@ else:
         ["商品清单", "批量导入", "历史流水", "天气", "账号"], key="settings_tabs")
     with products_tab:
         list_block()
-    with import_tab, ui.card("批量导入商品"):
+    with import_tab, shop_ui.card("批量导入商品"):
         catalog_block()
-    with sales_tab, ui.card("导入历史流水"):
+    with sales_tab, shop_ui.card("导入历史流水"):
         sale_block()
-    with weather_tab, ui.card("门店天气", key="mis_settings_weather"):
+    with weather_tab, shop_ui.card("门店天气", key="mis_settings_weather"):
         weather_block()
-    with account_tab, ui.card("账号管理"):
+    with account_tab, shop_ui.card("账号管理"):
         account_block()
