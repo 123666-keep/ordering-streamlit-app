@@ -46,9 +46,49 @@ def style():
     return f'<style>:root{{{"".join(assets)}}}{css}</style>'
 
 
+def hide_cloud_badge():
+    """隐藏 Streamlit Cloud 在外层页面注入的访客挂件（位于应用 iframe 之外）。
+
+    本地直开时 window.parent 即自身，脚本自动空转；跨域或被拦截时静默跳过，
+    任何异常都不影响应用本身。
+    """
+    if st.session_state.get("mis_badge_hidden"):
+        return
+    st.session_state["mis_badge_hidden"] = True
+    script = """
+<script>
+(function () {
+  function shellDoc() {
+    try {
+      if (!window.parent || window.parent === window) return null;
+      var d = window.parent.document;
+      return d && d.documentElement ? d : null;
+    } catch (e) { return null; }
+  }
+  function hide() {
+    var d = shellDoc();
+    if (!d) return;
+    d.querySelectorAll('[class*="viewerBadge"],[class*="gzau3"]').forEach(function (n) {
+      n.style.display = 'none';
+    });
+  }
+  hide();
+  var d = shellDoc();
+  if (d) {
+    try {
+      new MutationObserver(hide).observe(d.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+})();
+</script>
+"""
+    st.html(script, unsafe_allow_javascript=True)
+
+
 def page(title, icon="🧺"):
     st.set_page_config(page_title=f"{title} · 该订多少", page_icon=icon, layout="wide")
     st.html(style())
+    hide_cloud_badge()
     st.session_state["mis_active_page"] = title
 
 
