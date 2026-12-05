@@ -273,12 +273,19 @@
 }
 [role="dialog"]:has(.st-key-mis_order_review_sheet) h2 { color: var(--ink); font-family: var(--sans); font-size: 22px; }
 .mis-overview-rows { display: grid; gap: 10px; }
-.mis-overview-mobile { display: none; }
+.mis-overview-mobile { display: grid; }
 .mis-overview-rows > div { display: flex; align-items: baseline; gap: 9px; }
 .mis-overview-rows > div::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: #c5a889; }
 .mis-overview-rows span { flex: 1 1 auto; color: var(--muted); font-size: 13px; }
 .mis-overview-rows strong { font-size: 15px; font-variant-numeric: tabular-nums; }
-.st-key-mis_order_overview details { display: none; }
+.st-key-mis_order_overview .mis-kpis { display: none; }
+.st-key-mis_order_overview details { display: block; }
+.st-key-mis_order_overview [data-testid="stExpander"] summary {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
 
 .st-key-mis_label_filters { display: grid; gap: 12px; }
 .st-key-mis_label_category_group,
@@ -685,15 +692,7 @@ button:is([kind="primary"], [kind="primaryFormSubmit"]):not(:disabled) p { color
   .st-key-mis_tier_options { gap: 8px; }
   .st-key-mis_tier_options button { min-height: 40px; }
   .st-key-mis_tier_options button p { font-size: 13px; }
-  .st-key-mis_order_overview .mis-kpis { display: none; }
-  .st-key-mis_order_overview details { display: block; }
-  .st-key-mis_order_overview .mis-overview-mobile { display: grid; gap: 9px; }
-  .st-key-mis_order_overview [data-testid="stExpander"] summary {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--paper);
-  }
+  .st-key-mis_order_overview .mis-overview-mobile { gap: 9px; }
   .st-key-mis_order_list_card > :has(.mis-order-columns) { display: block; }
   .st-key-mis_order_heading .mis-scene { border: 0; padding-bottom: 0; }
   .st-key-mis_order_heading .mis-date { display: none; }
